@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Helm: chart e release su Kubernetes — Adripedia</title>
+  <meta name="description" content="Helm su Kubernetes: installazione, comandi, chart e template, values, dipendenze, OCI, hook, sicurezza, rollback e troubleshooting pratico con Helm 4.">
+  <link rel="canonical" href="https://adripedia.it/informatica/helm/">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+  <noscript>
+    <style>
+      .tabpanel[hidden] { display: block !important; }
+    </style>
+  </noscript>
+</head>
+<body data-root="../.." data-page="informatica/helm/index.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Helm</span>
+    </header>
+
+    <main id="main" class="page">
+      <p class="eyebrow">Sezione &middot; Informatica</p>
+      <h1>Helm</h1>
+      <p class="lead">
+        Helm &egrave; il package manager di Kubernetes: prende un chart, lo
+        rende con i valori scelti e installa le risorse come una release
+        tracciata. La guida copre installazione, comandi, struttura dei chart,
+        template, OCI, sicurezza, rollback e problemi frequenti, con Helm 4
+        come versione di riferimento.
+      </p>
+
+      <div class="callout">
+        <strong>Versione documentata:</strong> Helm <code>v4.3.2</code>
+        (novembre 2026), l&rsquo;ultima patch della serie 4.3. La documentazione
+        ufficiale &egrave; allineata alla 4.3.1. Helm 3 riceve solo correzioni di
+        sicurezza fino all&rsquo;11 novembre 2026: per nuove installazioni va usato
+        Helm 4. Per le risorse Kubernetes di base resta disponibile la guida
+        <a href="../kubernetes/index.html">Kubernetes</a>.
+      </div>
+
+      <div class="tabs" data-tabs>
+        <noscript>
+          <p class="callout">
+            JavaScript &egrave; disattivato: i contenuti dei sei tab sono
+            mostrati uno dopo l&rsquo;altro.
+          </p>
+        </noscript>
+
+        <div class="tablist" role="tablist" aria-label="Contenuti della guida Helm">
+          <button class="tab" id="tab-panoramica" type="button" role="tab"
+                  aria-selected="true" aria-controls="panoramica" tabindex="0">
+            Panoramica
+          </button>
+          <button class="tab" id="tab-installazione" type="button" role="tab"
+                  aria-selected="false" aria-controls="installazione" tabindex="-1">
+            Installazione
+          </button>
+          <button class="tab" id="tab-comandi" type="button" role="tab"
+                  aria-selected="false" aria-controls="comandi" tabindex="-1">
+            Comandi
+          </button>
+          <button class="tab" id="tab-chart" type="button" role="tab"
+                  aria-selected="false" aria-controls="chart" tabindex="-1">
+            Chart e template
+          </button>
+          <button class="tab" id="tab-sicurezza" type="button" role="tab"
+                  aria-selected="false" aria-controls="sicurezza" tabindex="-1">
+            Sicurezza
+          </button>
+          <button class="tab" id="tab-troubleshooting" type="button" role="tab"
+                  aria-selected="false" aria-controls="troubleshooting" tabindex="-1">
+            Troubleshooting
+          </button>
+        </div>
+
+        <!-- ================================================================
+             Panoramica
+             ================================================================ -->
+        <section class="tabpanel" id="panoramica" role="tabpanel" aria-labelledby="tab-panoramica">
+          <h2>Che cos&rsquo;&egrave; Helm</h2>
+          <p>
+            Helm &egrave; il <strong>package manager per Kubernetes</strong>.
+            Invece di applicare a mano decine di manifest YAML, si descrive
+            l&rsquo;applicazione in un <strong>chart</strong>, si scelgono i valori
+            per l&rsquo;ambiente e Helm genera le risorse, le invia al cluster e
+            registra il risultato come <strong>release</strong>. La release ha una
+            storia di revisioni, quindi si pu&ograve; ispezionare, aggiornare e
+            riportare indietro.
+          </p>
+          <p>
+            Helm &egrave; un progetto CNCF graduated, scritto in Go, con licenza
+            Apache 2.0. Il client usa il kubeconfig come <code>kubectl</code>:
+            non installa un controller nel cluster, ma salva i metadati delle
+            release in Secret (o ConfigMap, o un database, a seconda del driver).
+          </p>
+
+          <h2>Chart, release e repository</h2>
+          <table>
+            <thead>
+              <tr><th>Concetto</th><th>Cosa &egrave;</th><th>Dove vive</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Chart</strong></td>
+                <td>Pacchetto di template, valori e metadati che descrive un&rsquo;applicazione.</td>
+                <td>Cartella locale, archivio <code>.tgz</code>, repository HTTP o registro OCI.</td>
+              </tr>
+              <tr>
+                <td><strong>Release</strong></td>
+                <td>Un&rsquo;istanza di un chart installata in un namespace, con una storia di revisioni.</td>
+                <td>Metadati nel cluster; manifest e valori recuperabili con <code>helm get</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Repository</strong></td>
+                <td>Indice di chart pubblicati, con nome, versione e URL dell&rsquo;archivio.</td>
+                <td>Server HTTP o registro OCI configurato nel client.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>Helm 4 in breve</h2>
+          <p>
+            Helm 4 mantiene la compatibilit&agrave; dei chart v2, ma cambia alcune
+            cose che vale la pena conoscere prima di aggiornare un flusso di
+            lavoro:
+          </p>
+          <ul>
+            <li><strong>Server-side apply</strong> predefinito per le nuove release; gli upgrade seguono il metodo usato dalla release precedente, salvo <code>--server-side</code> esplicito.</li>
+            <li><strong>Install per digest OCI</strong>: si pu&ograve; fissare <code>oci://...@sha256:...</code> per non dipendere da un tag mobile.</li>
+            <li><strong>Valori multi-documento</strong>: pi&ugrave; file YAML possono essere combinati in un unico insieme di valori.</li>
+            <li><strong>Plugin riscritti</strong>, con runtime WebAssembly opzionale; i post-renderer diventano plugin.</li>
+            <li><strong>Flag rinominati</strong>: <code>--atomic</code> diventa <code>--rollback-on-failure</code> e <code>--force</code> diventa <code>--force-replace</code>; i vecchi nomi restano come alias deprecati.</li>
+            <li><strong>Charts v3</strong> &egrave; sperimentale: i chart v2 continuano a funzionare senza modifiche.</li>
+          </ul>
+
+          <h2>Quando usarlo</h2>
+          <p>
+            Helm conviene quando un&rsquo;applicazione ha pi&ugrave; manifest,
+            parametri per ambiente, dipendenze o una storia di release da
+            gestire. &Egrave; la scelta naturale per installare componenti di
+            piattaforma come ingress controller, monitoring, certificati e
+            operatori. Per un singolo Deployment gi&agrave; scritto a mano, invece,
+            aggiungere un chart pu&ograve; essere solo complessit&agrave; in pi&ugrave;.
+          </p>
+          <div class="callout">
+            <strong>Regola pratica:</strong> se ti serve sapere &ldquo;cosa ho
+            installato, con quali valori e come torno indietro&rdquo;, Helm ha
+            senso. Se ti serve solo applicare un file, <code>kubectl apply</code>
+            resta pi&ugrave; diretto.
+          </div>
+
+          <h2>Come funziona un&rsquo;installazione</h2>
+          <ol>
+            <li>Helm legge il chart e il file <code>values.yaml</code>.</li>
+            <li>Unisce i valori di default con quelli passati da <code>--values</code> e <code>--set</code>.</li>
+            <li>Rende i template Go in manifest YAML completi.</li>
+            <li>Valida le risorse e le invia al cluster, con l&rsquo;ordine e gli hook previsti.</li>
+            <li>Salva la release e la sua prima revisione nei metadati del cluster.</li>
+          </ol>
+          <p>
+            Un upgrade ripete la sequenza, crea una nuova revisione e conserva
+            le precedenti secondo <code>--history-max</code> (10 per default).
+            Un rollback non &ldquo;riscrive&rdquo; i file: riapplica una revisione
+            gi&agrave; registrata.
+          </p>
+
+          <h2>Fonti</h2>
+          <ul>
+            <li><a href="https://helm.sh/docs/" target="_blank" rel="noopener">Helm Docs</a></li>
+            <li><a href="https://helm.sh/docs/overview/" target="_blank" rel="noopener">Helm Docs &mdash; Helm 4 Overview</a></li>
+            <li><a href="https://helm.sh/docs/glossary/" target="_blank" rel="noopener">Helm Docs &mdash; Glossary</a></li>
+            <li><a href="https://github.com/helm/helm/releases" target="_blank" rel="noopener">GitHub &mdash; Helm releases</a></li>
+          </ul>
+        </section>
+
+        <!-- ================================================================
+             Installazione
+             ================================================================ -->
+        <section class="tabpanel" id="installazione" role="tabpanel" aria-labelledby="tab-installazione" hidden>
+          <h2>Prima di iniziare</h2>
+          <p>
+            Serve un cluster Kubernetes raggiungibile e un kubeconfig valido. Helm
+            &egrave; solo un client: non crea il cluster e non installa un
+            operatore. Verifica il contesto con <code>kubectl config current-context</code>
+            e i permessi con un comando innocuo come <code>kubectl get namespaces</code>.
+          </p>
+
+          <h2>Windows</h2>
+          <p>Con un package manager:</p>
+          <pre><code>winget install Helm.Helm
+choco install kubernetes-helm
+scoop install helm</code></pre>
+          <p>
+            Basta scegliere un metodo. Dopo l&rsquo;installazione, apri un nuovo
+            terminale e verifica la versione:
+          </p>
+          <pre><code>helm version
+helm env</code></pre>
+
+          <h2>Linux e macOS</h2>
+          <p>Lo script ufficiale installa l&rsquo;ultima versione nel percorso standard:</p>
+          <pre><code>curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4
+chmod 700 get_helm.sh
+./get_helm.sh</code></pre>
+          <p>
+            In alternativa, i pacchetti della comunit&agrave;:
+          </p>
+          <pre><code># macOS
+brew install helm
+
+# Debian e Ubuntu (repository della comunit&agrave; Helm)
+sudo apt-get install helm
+
+# Fedora
+sudo dnf install helm
+
+# Snap
+sudo snap install helm --classic</code></pre>
+          <div class="callout">
+            <strong>Nota:</strong> i pacchetti <code>apt</code>, <code>dnf</code>
+            e <code>snap</code> sono mantenuti dalla comunit&agrave;, non dal
+            progetto Helm. Se ti serve una versione precisa, usa il binario
+            ufficiale o lo script.
+          </div>
+
+          <h2>Verifica del binario</h2>
+          <p>
+            Le release Helm pubblicano checksum e firme. Per un ambiente di
+            produzione conviene verificarli prima di installare:
+          </p>
+          <pre><code>sha256sum -c helm-v4.3.2-linux-amd64.tar.gz.sha256sum
+curl https://raw.githubusercontent.com/helm/helm/main/KEYS | gpg --import
+gpg --verify helm-v4.3.2-linux-amd64.tar.gz.asc helm-v4.3.2-linux-amd64.tar.gz</code></pre>
+          <p>
+            La data e il nome del file cambiano con la versione: prendili dalla
+            pagina della release che stai installando.
+          </p>
+
+          <h2>Completamento della shell</h2>
+          <p>Helm genera il completamento per le shell pi&ugrave; comuni:</p>
+          <pre><code># Bash
+helm completion bash &gt; ~/.helm-completion.bash
+echo 'source ~/.helm-completion.bash' &gt;&gt; ~/.bashrc
+
+# Zsh
+helm completion zsh &gt; "${fpath[1]}/_helm"
+
+# Fish
+helm completion fish &gt; ~/.config/fish/completions/helm.fish
+
+# PowerShell
+helm completion powershell | Out-String | Invoke-Expression</code></pre>
+
+          <h2>Configurazione del client</h2>
+          <p>
+            Helm usa <code>KUBECONFIG</code> e il contesto corrente. Per
+            lavorare su un cluster diverso:
+          </p>
+          <pre><code>kubectl config get-contexts
+kubectl config use-context produzione
+helm list -A</code></pre>
+          <p>
+            La cache, la configurazione e i dati stanno nelle directory XDG su
+            Linux e macOS, e in <code>%TEMP%\helm</code> e
+            <code>%APPDATA%\helm</code> su Windows. <code>helm env</code> mostra
+            i percorsi effettivi.
+          </p>
+
+          <h2>Fonti</h2>
+          <ul>
+            <li><a href="https://helm.sh/docs/intro/install/" target="_blank" rel="noopener">Helm Docs &mdash; Installing Helm</a></li>
+            <li><a href="https://helm.sh/docs/helm/helm_env/" target="_blank" rel="noopener">Helm Docs &mdash; helm env</a></li>
+            <li><a href="https://helm.sh/docs/helm/helm_completion/" target="_blank" rel="noopener">Helm Docs &mdash; helm completion</a></li>
+          </ul>
+        </section>
+
+        <!-- ================================================================
+             Comandi
+             ================================================================ -->
+        <section class="tabpanel" id="comandi" role="tabpanel" aria-labelledby="tab-comandi" hidden>
+          <h2>Repository</h2>
+          <p>
+            Un repository &egrave; un indice di chart. Si aggiunge una volta, si
+            aggiorna quando serve e si cerca per nome:
+          </p>
+          <pre><code>helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo list
+helm repo update
+helm search repo prometheus-community/kube-prometheus-stack
+helm search repo prometheus-community/kube-prometheus-stack --versions</code></pre>
+          <p>
+            <code>helm search hub</code> cerca su Artifact Hub, mentre
+            <code>helm search repo</code> cerca solo nei repository aggiunti.
+          </p>
+
+          <h2>Installare una release</h2>
+          <pre><code>helm install monitoring prometheus-community/kube-prometheus-stack \
+  --namespace monitoring \
+  --create-namespace \
+  --values values-monitoring.yaml \
+  --wait \
+  --timeout 15m</code></pre>
+          <p>
+            I valori passati da <code>--values</code> hanno precedenza su
+            <code>values.yaml</code>; <code>--set</code> ha precedenza sui file.
+            Per vedere cosa verrebbe creato, senza toccare il cluster:
+          </p>
+          <pre><code>helm install monitoring prometheus-community/kube-prometheus-stack \
+  --namespace monitoring \
+  --values values-monitoring.yaml \
+  --dry-run=client \
+  --debug</code></pre>
+          <div class="callout">
+            <strong>Attenzione:</strong> <code>--dry-run</code> pu&ograve;
+            stampare Secret in chiaro. Usa <code>--hide-secret</code> quando
+            condividi l&rsquo;output.
+          </div>
+
+          <h2>Aggiornare e tornare indietro</h2>
+          <pre><code># Upgrade della stessa release, creando la release se non esiste
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+  --namespace monitoring \
+  --reuse-values \
+  --wait \
+  --rollback-on-failure
+
+# Storia e rollback
+helm history monitoring -n monitoring
+helm rollback monitoring 3 -n monitoring</code></pre>
+          <p>
+            <code>--rollback-on-failure</code> &egrave; il nuovo nome di
+            <code>--atomic</code>. Con <code>--reuse-values</code> si riusano i
+            valori dell&rsquo;ultima release; con <code>--reset-values</code> si
+            riparte dai default del chart. Scegli consapevolmente: un upgrade
+            che &ldquo;dimentica&rdquo; un valore personalizzato &egrave; un errore
+            classico.
+          </p>
+
+          <h2>Ispezionare lo stato</h2>
+          <pre><code>helm list -A
+helm status monitoring -n monitoring
+helm get values monitoring -n monitoring
+helm get manifest monitoring -n monitoring
+helm get notes monitoring -n monitoring
+helm get hooks monitoring -n monitoring
+helm get metadata monitoring -n monitoring</code></pre>
+          <p>
+            <code>helm get manifest</code> mostra ci&ograve; che Helm ha davvero
+            inviato al cluster: &egrave; il primo posto da guardare quando un
+            template sembra giusto ma il risultato non lo &egrave;.
+          </p>
+
+          <h2>Disinstallare</h2>
+          <pre><code>helm uninstall monitoring -n monitoring
+helm uninstall monitoring -n monitoring --keep-history</code></pre>
+          <p>
+            <code>--keep-history</code> conserva la storia della release, utile
+            per audit o per un recupero successivo. Le risorse create da hook o
+            da operatori possono restare: verifica sempre cosa rimane nel
+            namespace.
+          </p>
+
+          <h2>Chart locali</h2>
+          <pre><code>helm create demo
+helm lint ./demo
+helm template demo ./demo --values values-dev.yaml --debug
+helm package ./demo
+helm show chart ./demo
+helm show values ./demo
+helm dependency update ./demo
+helm dependency list ./demo</code></pre>
+          <p>
+            <code>helm template</code> non contatta il cluster e serve a
+            controllare il rendering; <code>helm lint</code> cerca errori
+            strutturali e valori mancanti; <code>helm package</code> produce
+            l&rsquo;archivio <code>.tgz</code> da pubblicare.
+          </p>
+
+          <h2>OCI e registro</h2>
+          <p>
+            Helm 4 tratta i registri OCI come un canale di prima classe. I chart
+            possono essere pubblicati e installati senza un repository HTTP
+            tradizionale:
+          </p>
+          <pre><code>helm registry login registry.example.com
+helm package ./demo
+helm push demo-0.1.0.tgz oci://registry.example.com/charts
+helm install demo oci://registry.example.com/charts/demo --version 0.1.0</code></pre>
+          <p>
+            Per bloccare una versione esatta si pu&ograve; usare il digest:
+          </p>
+          <pre><code>helm install demo oci://registry.example.com/charts/demo@sha256:&lt;digest&gt;</code></pre>
+          <p>
+            Con un digest Helm rifiuta l&rsquo;installazione se il contenuto non
+            corrisponde: &egrave; il modo pi&ugrave; solido per evitare che un tag
+            mobile cambi sotto i piedi.
+          </p>
+
+          <h2>Test</h2>
+          <pre><code>helm test monitoring -n monitoring
+helm test monitoring -n monitoring --logs</code></pre>
+          <p>
+            I test sono Pod o Job con l&rsquo;annotazione
+            <code>helm.sh/hook: test</code>. Non sostituiscono una suite di
+            integrazione, ma verificano che la release sia raggiungibile e che i
+            servizi principali rispondano.
+          </p>
+
+          <h2>Fonti</h2>
+          <ul>
+            <li><a href="https://helm.sh/docs/intro/using_helm/" target="_blank" rel="noopener">Helm Docs &mdash; Using Helm</a></li>
+            <li><a href="https://helm.sh/docs/helm/helm_install/" target="_blank" rel="noopener">Helm Docs &mdash; helm install</a></li>
+            <li><a href="https://helm.sh/docs/helm/helm_upgrade/" target="_blank" rel="noopener">Helm Docs &mdash; helm upgrade</a></li>
+            <li><a href="https://helm.sh/docs/topics/registries/" target="_blank" rel="noopener">Helm Docs &mdash; Registries</a></li>
+          </ul>
+        </section>
+
+        <!-- ================================================================
+             Chart e template
+             ================================================================ -->
+        <section class="tabpanel" id="chart" role="tabpanel" aria-labelledby="tab-chart" hidden>
+          <h2>Creare un chart</h2>
+          <p>
+            <code>helm create</code> genera uno scheletro funzionante con
+            Deployment, Service, Ingress, ServiceAccount e test. &Egrave; un buon
+            punto di partenza, ma va letto e adattato: non &egrave; un template
+            universale.
+          </p>
+          <pre><code>helm create demo</code></pre>
+
+          <h2>Struttura</h2>
+          <pre><code>demo/
+  Chart.yaml
+  values.yaml
+  values.schema.json      # opzionale
+  charts/                 # dipendenze impacchettate
+  templates/
+    _helpers.tpl
+    deployment.yaml
+    service.yaml
+    ingress.yaml
+    NOTES.txt
+    tests/
+      test-connection.yaml</code></pre>
+          <p>
+            I file che iniziano con <code>_</code> non diventano manifest: sono
+            frammenti condivisi. <code>NOTES.txt</code> viene mostrato al
+            termine di install e upgrade.
+          </p>
+
+          <h2>Chart.yaml</h2>
+          <pre><code>apiVersion: v2
+name: demo
+description: Un chart di esempio
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+dependencies:
+  - name: postgresql
+    version: "16.x.x"
+    repository: https://charts.example.com
+    condition: postgresql.enabled</code></pre>
+          <p>
+            <code>version</code> &egrave; la versione del chart e segue il
+            SemVer; <code>appVersion</code> &egrave; la versione
+            dell&rsquo;applicazione e non ha vincoli di formato. Le dipendenze
+            possono essere attivate o disattivate con <code>condition</code>.
+          </p>
+
+          <h2>values.yaml</h2>
+          <pre><code>replicaCount: 2
+
+image:
+  repository: nginx
+  tag: "1.27"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi</code></pre>
+          <p>
+            I valori sono l&rsquo;interfaccia pubblica del chart. Vanno
+            documentati, tipizzati e mantenuti stabili: cambiarli senza motivo
+            rompe gli upgrade di chi li usa.
+          </p>
+
+          <h2>Un template</h2>
+          <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "demo.fullname" . }}
+  labels:
+    {{- include "demo.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "demo.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "demo.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}</code></pre>
+
+          <h2>Oggetti disponibili nei template</h2>
+          <table>
+            <thead>
+              <tr><th>Oggetto</th><th>Contenuto</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>.Values</code></td><td>Valori uniti da <code>values.yaml</code>, <code>--values</code> e <code>--set</code>.</td></tr>
+              <tr><td><code>.Release</code></td><td>Nome, namespace, revisione, servizio e flag <code>IsInstall</code>/<code>IsUpgrade</code>.</td></tr>
+              <tr><td><code>.Chart</code></td><td>Metadati di <code>Chart.yaml</code>: nome, versione, appVersion.</td></tr>
+              <tr><td><code>.Capabilities</code></td><td>Versione Kubernetes e API disponibili, per compatibilit&agrave; condizionale.</td></tr>
+              <tr><td><code>.Files</code></td><td>File non-template inclusi nel chart, utili per configurazioni e script.</td></tr>
+            </tbody>
+          </table>
+
+          <h2>Funzioni e controllo di flusso</h2>
+          <p>
+            Helm usa le funzioni dei template Go e aggiunge le proprie. Le
+            pi&ugrave; usate:
+          </p>
+          <ul>
+            <li><code>quote</code> e <code>squote</code> per racchiudere stringhe;</li>
+            <li><code>default</code> per un valore di fallback;</li>
+            <li><code>required</code> per fermare il rendering se un valore manca;</li>
+            <li><code>toYaml</code> e <code>nindent</code> per inserire blocchi YAML con l&rsquo;indentazione giusta;</li>
+            <li><code>include</code> per richiamare un template definito altrove.</li>
+          </ul>
+          <pre><code>{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "demo.fullname" . }}
+spec:
+  rules:
+    {{- range .Values.ingress.hosts }}
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          - path: {{ .path | default "/" }}
+            pathType: Prefix
+    {{- end }}
+{{- end }}</code></pre>
+
+          <h2>Template con nome</h2>
+          <p>
+            I blocchi riutilizzabili stanno in <code>_helpers.tpl</code> e si
+            invocano con <code>include</code>, che restituisce una stringa e
+            permette di passarla a <code>nindent</code>:
+          </p>
+          <pre><code>{{- define "demo.fullname" -}}
+{{- printf "%s-%s" .Release.Name .Chart.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "demo.labels" -}}
+app.kubernetes.io/name: {{ .Chart.Name }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- end -}}</code></pre>
+
+          <h2>Schema dei valori</h2>
+          <p>
+            <code>values.schema.json</code> valida i valori prima del rendering.
+            &Egrave; utile per intercettare errori di tipo e campi obbligatori:
+          </p>
+          <pre><code>{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["image", "service"],
+  "properties": {
+    "replicaCount": { "type": "integer", "minimum": 1 },
+    "image": {
+      "type": "object",
+      "required": ["repository", "tag"],
+      "properties": {
+        "repository": { "type": "string" },
+        "tag": { "type": "string" }
+      }
+    }
+  }
+}</code></pre>
+
+          <h2>Dipendenze</h2>
+          <p>
+            Le dipendenze si dichiarano in <code>Chart.yaml</code> e si scaricano
+            in <code>charts/</code>:
+          </p>
+          <pre><code>helm dependency update ./demo
+helm dependency build ./demo
+helm dependency list ./demo</code></pre>
+          <p>
+            <code>update</code> risolve e scarica; <code>build</code> ricostruisce
+            da <code>Chart.lock</code> senza risolvere nuove versioni. In CI
+            conviene usare <code>build</code> per avere un risultato
+            riproducibile.
+          </p>
+
+          <h2>Hook</h2>
+          <p>
+            Gli hook sono risorse eseguite in momenti precisi del ciclo di vita.
+            Si riconoscono dall&rsquo;annotazione <code>helm.sh/hook</code>:
+          </p>
+          <pre><code>apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "demo.fullname" . }}-migrate
+  annotations:
+    "helm.sh/hook": pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: ["./migrate.sh"]</code></pre>
+          <p>
+            I pi&ugrave; usati sono <code>pre-install</code>,
+            <code>post-install</code>, <code>pre-upgrade</code>,
+            <code>post-upgrade</code>, <code>pre-delete</code>,
+            <code>post-delete</code> e <code>test</code>. Attenzione: un hook
+            fallito pu&ograve; bloccare l&rsquo;intera release.
+          </p>
+
+          <h2>Fonti</h2>
+          <ul>
+            <li><a href="https://helm.sh/docs/chart_template_guide/" target="_blank" rel="noopener">Helm Docs &mdash; Chart Template Guide</a></li>
+            <li><a href="https://helm.sh/docs/topics/charts/" target="_blank" rel="noopener">Helm Docs &mdash; Charts</a></li>
+            <li><a href="https://helm.sh/docs/topics/charts_hooks/" target="_blank" rel="noopener">Helm Docs &mdash; Hooks</a></li>
+            <li><a href="https://helm.sh/docs/chart_best_practices/" target="_blank" rel="noopener">Helm Docs &mdash; Best Practices</a></li>
+          </ul>
+        </section>
+
+        <!-- ================================================================
+             Sicurezza
+             ================================================================ -->
+        <section class="tabpanel" id="sicurezza" role="tabpanel" aria-labelledby="tab-sicurezza" hidden>
+          <h2>Segreti fuori dal chart</h2>
+          <p>
+            Un chart non deve contenere password, token o chiavi. I valori
+            sensibili vanno in file esterni, possibilmente gestiti da un
+            secret manager, oppure in oggetti Kubernetes creati fuori da Helm e
+            referenziati dal Deployment. Le alternative pi&ugrave; comuni sono
+            External Secrets Operator, Sealed Secrets e SOPS.
+          </p>
+          <div class="callout">
+            <strong>Attenzione a <code>--set</code>:</strong> i valori passati
+            sulla riga di comando finiscono nella storia della shell e possono
+            essere visibili nei processi. Per i segreti usa un file con permessi
+            ristretti o un riferimento a un Secret gi&agrave; esistente.
+          </div>
+          <p>
+            Anche <code>helm get values</code> e <code>--dry-run</code> possono
+            mostrare valori sensibili. Tratta l&rsquo;output come materiale
+            riservato e usa <code>--hide-secret</code> quando serve condividerlo.
+          </p>
+
+          <h2>Firme e provenienza</h2>
+          <p>
+            Helm pu&ograve; firmare e verificare gli archivi dei chart con GPG:
+          </p>
+          <pre><code>helm package ./demo --sign --key "Nome Cognome" --keyring ~/.gnupg/secring.gpg
+helm verify demo-0.1.0.tgz --keyring ~/.gnupg/pubring.gpg
+helm install demo ./demo-0.1.0.tgz --verify --keyring ~/.gnupg/pubring.gpg</code></pre>
+          <p>
+            Per le immagini OCI, oltre al digest, si possono usare firme e
+            attestazioni cosign/Sigstore. La regola &egrave; semplice: se il chart
+            arriva da fuori, verifica la fonte prima di installarlo.
+          </p>
+
+          <h2>OCI e digest</h2>
+          <p>
+            Un tag come <code>:1.2.3</code> &egrave; mobile; un digest
+            <code>@sha256:...</code> no. Per la produzione, pinna il digest e
+            conserva il valore nel repository delle configurazioni:
+          </p>
+          <pre><code>helm install demo oci://registry.example.com/charts/demo@sha256:&lt;digest&gt;</code></pre>
+
+          <h2>RBAC e permessi</h2>
+          <p>
+            Helm agisce con l&rsquo;identit&agrave; del kubeconfig, quindi i suoi
+            permessi sono quelli dell&rsquo;utente o del ServiceAccount usato.
+            Non serve un cluster-admin per installare un&rsquo;applicazione in un
+            namespace: meglio un ruolo limitato a quel namespace e ai tipi di
+            risorsa necessari.
+          </p>
+          <pre><code>kubectl auth can-i create deployments -n monitoring
+kubectl auth can-i create customresourcedefinitions</code></pre>
+
+          <h2>CRD</h2>
+          <p>
+            Helm installa i CRD presenti nella cartella <code>crds/</code> del
+            chart, ma non li aggiorna automaticamente. Se un upgrade cambia uno
+            schema CRD, il cluster pu&ograve; restare con la versione vecchia. In
+            produzione i CRD vanno gestiti come risorse di piattaforma, con un
+            processo separato e consapevole.
+          </p>
+
+          <h2>Server-side apply e conflitti</h2>
+          <p>
+            Helm 4 usa il server-side apply per le nuove release. Se un campo
+            &egrave; gestito da un altro controller, l&rsquo;upgrade pu&ograve;
+            segnalare un conflitto. Le opzioni sono:
+          </p>
+          <ul>
+            <li><code>--force-conflicts</code> per forzare il campo conteso;</li>
+            <li><code>--take-ownership</code> per adottare risorse esistenti senza le annotazioni Helm;</li>
+            <li>spostare il campo fuori dal chart, se &egrave; davvero di competenza di un altro strumento.</li>
+          </ul>
+
+          <h2>Rollback e backup</h2>
+          <p>
+            <code>helm rollback</code> riapplica una revisione precedente, ma non
+            sostituisce il backup dei dati. Per i database e gli storage
+            persistenti servono snapshot o backup del fornitore. Per il cluster,
+            un backup di etcd &egrave; la rete di sicurezza vera.
+          </p>
+          <pre><code>helm history monitoring -n monitoring
+helm rollback monitoring 2 -n monitoring --wait --timeout 10m
+helm status monitoring -n monitoring</code></pre>
+
+          <h2>Risorse e isolamento</h2>
+          <ul>
+            <li>Imposta <code>requests</code> e <code>limits</code> nel chart, non solo nel cluster.</li>
+            <li>Aggiungi PodDisruptionBudget per i servizi con pi&ugrave; repliche.</li>
+            <li>Definisci NetworkPolicy se il cluster le supporta.</li>
+            <li>Esegui i workload con Pod Security Admission e un ServiceAccount dedicato.</li>
+            <li>Pinna le versioni delle immagini e delle dipendenze del chart.</li>
+          </ul>
+
+          <h2>Fonti</h2>
+          <ul>
+            <li><a href="https://helm.sh/docs/topics/provenance/" target="_blank" rel="noopener">Helm Docs &mdash; Provenance and Integrity</a></li>
+            <li><a href="https://helm.sh/docs/topics/registries/" target="_blank" rel="noopener">Helm Docs &mdash; Registries</a></li>
+            <li><a href="https://helm.sh/docs/chart_best_practices/" target="_blank" rel="noopener">Helm Docs &mdash; Best Practices</a></li>
+            <li><a href="https://kubernetes.io/docs/concepts/security/" target="_blank" rel="noopener">Kubernetes Docs &mdash; Security</a></li>
+          </ul>
+        </section>
+
+        <!-- ================================================================
+             Troubleshooting
+             ================================================================ -->
+        <section class="tabpanel" id="troubleshooting" role="tabpanel" aria-labelledby="tab-troubleshooting" hidden>
+          <h2>Da dove cominciare</h2>
+          <p>
+            Davanti a un errore, non riapplicare subito lo stesso comando. La
+            sequenza che risolve la maggior parte dei casi &egrave;:
+          </p>
+          <ol>
+            <li><code>helm status</code> e <code>helm history</code> per capire in che stato &egrave; la release.</li>
+            <li><code>helm get manifest</code> per vedere ci&ograve; che &egrave; stato inviato davvero.</li>
+            <li><code>kubectl get events</code>, <code>kubectl describe</code> e i log dei Pod per l&rsquo;errore concreto.</li>
+            <li><code>helm get hooks</code> se il problema nasce durante install o upgrade.</li>
+          </ol>
+          <pre><code>helm status monitoring -n monitoring
+helm history monitoring -n monitoring
+helm get manifest monitoring -n monitoring
+kubectl get pods,svc,events -n monitoring
+kubectl describe pod &lt;pod&gt; -n monitoring
+kubectl logs &lt;pod&gt; -n monitoring --previous</code></pre>
+
+          <h2>Errori frequenti</h2>
+          <table>
+            <thead>
+              <tr><th>Messaggio o sintomo</th><th>Causa probabile</th><th>Cosa fare</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>release: already exists</code></td>
+                <td>Esiste gi&agrave; una release con quel nome nel namespace.</td>
+                <td>Usa <code>helm list -n &lt;namespace&gt;</code> e scegli un altro nome, oppure <code>helm upgrade --install</code>.</td>
+              </tr>
+              <tr>
+                <td><code>another operation is in progress</code></td>
+                <td>Una revisione precedente &egrave; rimasta bloccata.</td>
+                <td>Controlla <code>helm history</code>; se serve, riprendi con un rollback o un uninstall consapevole. Evita di cancellare i Secret a mano senza aver capito lo stato.</td>
+              </tr>
+              <tr>
+                <td><code>rendered manifests contain a resource that already exists</code></td>
+                <td>La risorsa esiste ma non &egrave; gestita da questa release.</td>
+                <td>Rimuovi il duplicato, importa la risorsa con <code>--take-ownership</code> o cambia nome.</td>
+              </tr>
+              <tr>
+                <td><code>values don&rsquo;t meet the specifications of the schema</code></td>
+                <td><code>values.schema.json</code> ha rifiutato un valore.</td>
+                <td>Leggi il messaggio, correggi tipo o campo obbligatorio; non disattivare lo schema senza motivo.</td>
+              </tr>
+              <tr>
+                <td><code>cannot patch ... field is immutable</code></td>
+                <td>Un campo non pu&ograve; essere modificato in place.</td>
+                <td>Valuta <code>--force-replace</code> (nuovo nome di <code>--force</code>) o un intervento manuale controllato.</td>
+              </tr>
+              <tr>
+                <td><code>timed out waiting for the condition</code></td>
+                <td>Le risorse non sono diventate pronte entro il timeout.</td>
+                <td>Guarda Pod ed eventi; aumenta <code>--timeout</code> solo se il tempo &egrave; davvero il problema.</td>
+              </tr>
+              <tr>
+                <td>Hook fallito</td>
+                <td>Job di migrazione, test o pulizia non terminato.</td>
+                <td><code>helm get hooks</code>, log del Pod e <code>hook-delete-policy</code>; correggi l&rsquo;hook e riprova.</td>
+              </tr>
+              <tr>
+                <td>CRD non aggiornati</td>
+                <td>Helm non aggiorna i CRD esistenti.</td>
+                <td>Applica il nuovo schema CRD come passo separato, dopo aver verificato la compatibilit&agrave;.</td>
+              </tr>
+              <tr>
+                <td><code>Kubernetes cluster unreachable</code></td>
+                <td>Kubeconfig, contesto o rete non corretti.</td>
+                <td><code>kubectl config current-context</code>, <code>kubectl cluster-info</code>, VPN e certificati.</td>
+              </tr>
+              <tr>
+                <td><code>forbidden</code></td>
+                <td>L&rsquo;identit&agrave; usata non ha i permessi RBAC.</td>
+                <td><code>kubectl auth can-i</code> e verifica del ServiceAccount o dell&rsquo;utente.</td>
+              </tr>
+              <tr>
+                <td><code>chart requires kubeVersion</code></td>
+                <td>Il chart richiede una versione Kubernetes pi&ugrave; recente.</td>
+                <td>Aggiorna il cluster o usa una versione compatibile del chart.</td>
+              </tr>
+              <tr>
+                <td>Errore di autenticazione OCI</td>
+                <td>Registry non loggato o credenziali scadute.</td>
+                <td><code>helm registry login</code> e verifica del registry config.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>Release bloccata</h2>
+          <p>
+            Una release in stato <code>pending-install</code> o
+            <code>pending-upgrade</code> spesso indica un&rsquo;operazione
+            interrotta. Prima leggi la storia e i manifest; poi scegli tra
+            rollback, uninstall o correzione manuale. Cancellare il Secret della
+            release pu&ograve; sbloccare Helm, ma lascia le risorse nel cluster e
+            va fatto solo dopo aver capito cosa si sta perdendo.
+          </p>
+          <pre><code>helm history monitoring -n monitoring
+helm rollback monitoring &lt;revisione&gt; -n monitoring
+helm uninstall monitoring -n monitoring --keep-history</code></pre>
+
+          <h2>Debug del rendering</h2>
+          <p>
+            Se il manifest generato &egrave; sbagliato, il cluster non c&rsquo;entra:
+          </p>
+          <pre><code>helm template demo ./demo --values values-dev.yaml --debug
+helm lint ./demo --values values-dev.yaml
+helm install demo ./demo --dry-run=client --debug</code></pre>
+          <p>
+            <code>helm template</code> &egrave; il modo pi&ugrave; veloce per
+            vedere l&rsquo;effetto di un valore senza installare nulla.
+          </p>
+
+          <h2>Fonti</h2>
+          <ul>
+            <li><a href="https://helm.sh/docs/helm/helm_status/" target="_blank" rel="noopener">Helm Docs &mdash; helm status</a></li>
+            <li><a href="https://helm.sh/docs/helm/helm_history/" target="_blank" rel="noopener">Helm Docs &mdash; helm history</a></li>
+            <li><a href="https://helm.sh/docs/helm/helm_get/" target="_blank" rel="noopener">Helm Docs &mdash; helm get</a></li>
+            <li><a href="https://helm.sh/docs/faq/" target="_blank" rel="noopener">Helm Docs &mdash; FAQ</a></li>
+          </ul>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione Helm</span>
+        <span class="footer-right">
+          <span>Versione documentata: <code>v4.3.2</code></span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>

@@ -109,8 +109,8 @@ non cambiare l'host dei canonical senza approvazione esplicita.
   `seo-check.ps1` per il controllo completo e `seo-check-subset.ps1` per il
   sottoinsieme di pagine toccate.
 - Controlla link e anchor interni.
-- La home dichiara 35 pagine finché non ne vengono aggiunte; aggiorna i
-  conteggi solo dopo aver aggiunto o rimosso pagine davvero.
+- La home dichiara il numero corrente di sezioni e pagine: aggiornalo quando
+  aggiungi o rimuovi pagine, insieme alla data dell'ultimo aggiornamento.
 - Controlla `git status` e il `git diff` prima di concludere.
 
 ## Git e dominio

@@ -159,6 +159,17 @@
               ]
             },
             {
+              text: "Helm",
+              children: [
+                { text: "Panoramica", href: "informatica/helm/index.html#panoramica" },
+                { text: "Installazione", href: "informatica/helm/index.html#installazione" },
+                { text: "Comandi", href: "informatica/helm/index.html#comandi" },
+                { text: "Chart e template", href: "informatica/helm/index.html#chart" },
+                { text: "Sicurezza", href: "informatica/helm/index.html#sicurezza" },
+                { text: "Troubleshooting", href: "informatica/helm/index.html#troubleshooting" }
+              ]
+            },
+            {
               text: "WSL",
               children: [
                 { text: "Panoramica", href: "informatica/wsl/index.html#panoramica" },

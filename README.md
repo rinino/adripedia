@@ -9,7 +9,8 @@ una versione da inseguire, **OpenCode**, V2, versione `2.2.5`,
 `29.9.3`, **Podman**, versione `6.1.4`, **Buildah**, versione `1.46.0`,
 **Kubernetes**, versione `1.37`, **Java su Kubernetes**, con Java `25` LTS e
 Spring Boot `4.1.2`, **k3s**, versione `1.37.2+k3s1`, **k9s**, versione
-`0.51.0`, e **WSL**, versione `3.0.3`) e **Link** (collegamenti esterni).
+`0.51.0`, **Helm**, versione `4.3.2`, e **WSL**, versione `3.0.3`) e **Link**
+(collegamenti esterni).
 
 ## Struttura
 
@@ -50,6 +51,8 @@ adripedia/
 │  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, approfondimenti
 │  ├─ k9s/                    # sezione k9s
 │  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, configurazione, approfondimenti
+│  ├─ helm/                   # sezione Helm
+│  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, chart e template, sicurezza, troubleshooting
 │  └─ wsl/                    # sezione WSL
 │     └─ index.html           # pagina unica a tab: panoramica, Windows, comandi
 ├─ opencode/                  # sezione OpenCode (dentro Informatica)
@@ -113,9 +116,10 @@ Poi visita <http://localhost:8000>.
 
 ## Pagine a tab
 
-Le sezioni Git, Docker, Podman, Buildah, Kubernetes, Java su Kubernetes e WSL
-usano una pagina unica con tab riutilizzabili. Anche le sezioni k3s e k9s usano
-lo stesso schema: k3s &egrave; completa con quattro tab, k9s con cinque. Podman e
+Le sezioni Git, Docker, Podman, Buildah, Kubernetes, Java su Kubernetes, k3s,
+k9s, Helm e WSL usano una pagina unica con tab riutilizzabili. k3s &egrave;
+completa con quattro tab, k9s con cinque, Helm con sei: panoramica,
+installazione, comandi, chart e template, sicurezza e troubleshooting. Podman e
 Buildah ne hanno cinque: panoramica, installazione, comandi, configurazione e
 approfondimenti. Java su Kubernetes segue lo stesso formato, con tab dedicati a
 panoramica, versioni della JVM, memoria e GC, manifest e Spring Boot, comandi e
@@ -239,7 +243,7 @@ i meridiani principali. È disegnato in SVG inline in `assets/js/site.js`
 - I contenuti sono in italiano e allineati alla documentazione ufficiale
   OpenCode V2, Linux (kernel 7.0), Git 2.56.0, Docker 29.9.3, Podman 6.1.4,
   Buildah 1.46.0, Kubernetes 1.37, Java 25 LTS con Spring Boot 4.1.2,
-  k3s 1.37.2+k3s1, k9s 0.51.0 e WSL 3.0.3. Le sezioni AI e Linux sono
+  k3s 1.37.2+k3s1, k9s 0.51.0, Helm 4.3.2 e WSL 3.0.3. Le sezioni AI e Linux sono
   volutamente divulgative e generali: non sono legate a un singolo prodotto.
   La sezione AI non insegue una versione; Linux documenta il kernel 7.0 ma
   resta valida per le distribuzioni che usano kernel 6.x.
