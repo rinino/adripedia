@@ -1,0 +1,130 @@
+# AGENTS.md
+
+Istruzioni per le AI che modificano il sito Adripedia. Valgono per tutto il
+repository, salvo istruzioni più specifiche date dal committente nella
+conversazione corrente.
+
+## Scopo e gerarchia
+
+Adripedia è una wiki personale statica: guide pratiche su AI, Linux,
+container, Kubernetes e OpenCode. La gerarchia è **area → sezione → pagina**:
+
+- area: `informatica/`, `opencode/`, `link/`;
+- sezione: una sottocartella dell'area, per esempio `informatica/linux/`;
+- pagina: un file `.html` dentro l'area o la sezione.
+
+La home `index.html` sta alla radice. Ogni sezione ha un `index.html` di
+panoramica.
+
+## Stack e vincoli
+
+- HTML, CSS e JavaScript vanilla. GitHub Pages, nessun build, nessuna
+  dipendenza, nessun `package.json` necessario.
+- Il sito deve funzionare aprendo i file da `file://`: niente `fetch`, niente
+  ES modules, niente service worker, niente percorsi assoluti.
+- Non toccare `CNAME`, DNS o GTM senza chiedere.
+- Non modificare CSS e JS per risolvere un problema di contenuto.
+
+## Struttura e riferimenti
+
+- `assets/js/site.js` contiene `NAV`, l'elenco unico della navigazione. Il menu
+  laterale, i sottomenu e l'evidenziazione della pagina corrente derivano da lì.
+- `README.md` è il riferimento delle convenzioni del repository.
+- `docs/superpowers/` conserva design e piani approvati. Se il codice e un
+  documento approvato divergono, segnalalo invece di scegliere in silenzio.
+- Ogni pagina dichiara `data-root` e `data-page` sul `<body>`; `data-page` deve
+  corrispondere al percorso relativo del file.
+
+## Aggiungere una pagina
+
+1. Copia lo scheletro di una pagina esistente della stessa area, così restano
+   header, sidebar, topbar, footer e script.
+2. Aggiorna `data-page` con il percorso relativo del nuovo file e lascia
+   `data-root` coerente con la profondità.
+3. Aggiungi la voce nella posizione giusta dentro `NAV`, in
+   `assets/js/site.js`. Se la pagina appartiene a una sezione esistente,
+   aggiungila al suo array `children`.
+4. Se l'area o la sezione ha una griglia di card nella panoramica, aggiungi o
+   aggiorna la card.
+5. Scrivi un `<title>` specifico e unico; nelle pagine interne termina con
+   `— Adripedia`. Scrivi una `<meta name="description">` unica, in italiano,
+   tra 145 e 160 caratteri decodificati, centrata sul tema della pagina.
+6. Aggiungi `<link rel="canonical" href="...">` subito dopo la description,
+   usando il dominio nudo `https://adripedia.it/`:
+   - home: `https://adripedia.it/`;
+   - `index.html` di una cartella: URL della cartella con la barra finale;
+   - pagina foglia: `https://adripedia.it/<percorso>.html`.
+   Mai `www`, mai `rinino.github.io`, mai `/index.html` nel canonical.
+7. Aggiungi lo stesso URL a `sitemap.xml`, con `<lastmod>` preso dall'ultimo
+   commit reale della pagina (`git log -1 --format=%ad --date=short -- <file>`),
+   non dalla data odierna.
+8. Controlla il diff e verifica che siano cambiati solo i punti previsti.
+
+## Aggiungere una sezione
+
+1. Crea la cartella dentro l'area di appartenenza, con il suo `index.html`.
+2. In `NAV`, aggiungi un oggetto con `text` e `children` sotto l'area giusta;
+   la prima voce di `children` è la panoramica della sezione.
+3. Aggiungi la card della sezione nella pagina di panoramica dell'area e, se
+   serve, aggiorna i conteggi della home.
+4. Applica alla pagina di panoramica e a tutte le pagine della sezione le
+   regole SEO obbligatorie: titolo, description, canonical e voce nella
+   `sitemap.xml`.
+5. Aggiorna `README.md` se cambiano struttura, sezioni o conteggi.
+6. Verifica i link interni, il menu laterale e la navigazione da `file://`.
+
+## SEO obbligatorio
+
+Ogni pagina pubblicata deve avere:
+
+- un `<title>` specifico e unico;
+- una `<meta name="description">` unica, italiana, tra 145 e 160 caratteri
+  decodificati;
+- un `<link rel="canonical">` assoluto sul dominio nudo, secondo la formula
+  sopra;
+- una voce corrispondente in `sitemap.xml`.
+
+Non aggiungere script per generare i metadati, non aggiungere meta keywords e
+non cambiare l'host dei canonical senza approvazione esplicita.
+
+## Stile e accessibilità
+
+- Testi in italiano; usa entità HTML per accenti e caratteri speciali quando
+  il resto del file lo fa già.
+- Skip link, un solo `<h1>` per pagina, `alt` sulle immagini, intestazioni di
+  tabella con `<th>`, ID univoci.
+- Nessun `href` vuoto, nessun `&nbsp;` usato come spaziatura di layout.
+- Riutilizza le classi e i componenti esistenti invece di introdurne di nuovi.
+
+## Contenuti
+
+- Preferisci fonti ufficiali e link stabili.
+- Ogni numero o versione va dato con contesto e data; aggiorna le versioni
+  documentate solo quando ne hai verificato la fondatezza.
+- Tono leggero ma professionale, senza enfasi pubblicitaria.
+
+## Validazione prima di dire "fatto"
+
+- Esegui i checker esterni in `C:\Users\Adr\AppData\Local\Temp\opencode\`:
+  `seo-check.ps1` per il controllo completo e `seo-check-subset.ps1` per il
+  sottoinsieme di pagine toccate.
+- Controlla link e anchor interni.
+- La home dichiara 35 pagine finché non ne vengono aggiunte; aggiorna i
+  conteggi solo dopo aver aggiunto o rimosso pagine davvero.
+- Controlla `git status` e il `git diff` prima di concludere.
+
+## Git e dominio
+
+- I commit locali sono consentiti; il push solo su richiesta esplicita del
+  committente.
+- Non toccare `CNAME`, DNS o GTM senza chiedere.
+- Non riscrivere la storia, non fare rebase o force push su rami condivisi.
+
+## Comportamento
+
+- Leggi i file prima di modificarli.
+- Non buttare via lavoro esistente: se un file è cambiato rispetto a quanto
+  ricordi, trattalo come lavoro del committente e verifica prima di
+  sovrascrivere.
+- Mantieni design e piano allineati al codice.
+- Segnala le decisioni prese senza aver chiesto, con una riga sul perché.
