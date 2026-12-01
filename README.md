@@ -150,7 +150,7 @@ JavaScript tutti i pannelli restano visibili. Per aggiungere un tab basta un
 pulsante con `aria-controls` uguale all'`id` del pannello.
 
 Il tab **Comandi** delle pagine Git, Docker, Podman, Buildah, Kubernetes, Java su
-Kubernetes e WSL ha in più una ricerca
+Kubernetes, k3s, k9s, Helm e WSL ha in più una ricerca
 (`#cmd-search-input`) che indicizza le righe delle tabelle e dei blocchi di
 codice del pannello: scrivendo si filtrano i comandi, con frecce e Invio
 oppure con il mouse si

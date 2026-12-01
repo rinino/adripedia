@@ -59,6 +59,8 @@ panoramica.
    commit reale della pagina (`git log -1 --format=%ad --date=short -- <file>`),
    non dalla data odierna.
 8. Controlla il diff e verifica che siano cambiati solo i punti previsti.
+9. Se la pagina ha un tab **Comandi**, aggiungi il blocco di ricerca descritto
+   in [Ricerca nei comandi](#ricerca-nei-comandi).
 
 ## Aggiungere una sezione
 
@@ -72,6 +74,23 @@ panoramica.
    `sitemap.xml`.
 5. Aggiorna `README.md` se cambiano struttura, sezioni o conteggi.
 6. Verifica i link interni, il menu laterale e la navigazione da `file://`.
+
+## Ricerca nei comandi
+
+Ogni pagina con un tab **Comandi** deve avere, all'inizio del pannello
+`#comandi`, il blocco `.cmd-search` presente nelle altre sezioni:
+`#cmd-search-input`, `#cmd-search-results` e `#cmd-search-hint`, con gli stessi
+ruoli ARIA. Copialo da una pagina esistente e cambia solo il placeholder e il
+testo del suggerimento.
+
+- Il blocco deve stare dentro il pannello `#comandi`: `site.js` cerca prima
+  `#comandi`, poi un eventuale `[data-cmd-search-scope]`.
+- La ricerca indicizza le righe delle tabelle (prima cella con `<code>`) e ogni
+  riga dei blocchi `<pre><code>`; scrivi quindi i comandi in quel formato.
+- Gli ID devono restare univoci nella pagina e il pannello deve mantenere
+  `role="tabpanel"` e `aria-labelledby`.
+- Verifica con `html-check.py` e prova la ricerca da `file://`: deve filtrare i
+  risultati, navigare con le frecce e portare al comando scelto.
 
 ## SEO obbligatorio
 
