@@ -57,7 +57,8 @@ panoramica.
    Mai `www`, mai `rinino.github.io`, mai `/index.html` nel canonical.
 7. Aggiungi lo stesso URL a `sitemap.xml`, con `<lastmod>` preso dall'ultimo
    commit reale della pagina (`git log -1 --format=%ad --date=short -- <file>`),
-   non dalla data odierna.
+   non dalla data odierna. Lo stesso vale quando modifichi una pagina esistente:
+   aggiorna il suo `<lastmod>`.
 8. Controlla il diff e verifica che siano cambiati solo i punti previsti.
 9. Se la pagina ha un tab **Comandi**, aggiungi il blocco di ricerca descritto
    in [Ricerca nei comandi](#ricerca-nei-comandi).
@@ -91,6 +92,16 @@ testo del suggerimento.
   `role="tabpanel"` e `aria-labelledby`.
 - Verifica con `html-check.py` e prova la ricerca da `file://`: deve filtrare i
   risultati, navigare con le frecce e portare al comando scelto.
+
+## Aggiornare una pagina
+
+1. Modifica il contenuto mantenendo struttura, classi e componenti esistenti.
+2. Aggiorna la voce della pagina in `sitemap.xml`: `<lastmod>` deve contenere la
+   data dell'ultimo commit reale della pagina, non la data odierna.
+3. Se cambiano titolo, description o canonical, aggiorna i metadati e verifica
+   che restino unici.
+4. Se cambiano sezioni o pagine, aggiorna i conteggi della home e `README.md`.
+5. Esegui i checker, controlla i link interni e rivedi `git status` e `git diff`.
 
 ## SEO obbligatorio
 
