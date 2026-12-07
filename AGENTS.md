@@ -183,3 +183,6 @@ non cambiare l'host dei canonical senza approvazione esplicita.
   sovrascrivere.
 - Mantieni design e piano allineati al codice.
 - Segnala le decisioni prese senza aver chiesto, con una riga sul perché.
+- Rispondi solo con il resoconto finale: non raccontare i passaggi intermedi,
+  gli strumenti usati o i tentativi scartati. Il dettaglio va nel riassunto
+  finale, non nel dialogo.
