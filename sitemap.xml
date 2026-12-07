@@ -18,7 +18,7 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-07</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/ai/</loc>
@@ -82,7 +82,11 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/docker/</loc>
-    <lastmod>2026-11-05</lastmod>
+    <lastmod>2026-12-07</lastmod>
+  </url>
+  <url>
+    <loc>https://adripedia.it/informatica/docker/troubleshooting.html</loc>
+    <lastmod>2026-12-07</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/podman/</loc>

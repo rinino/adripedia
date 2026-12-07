@@ -42,7 +42,8 @@ adripedia/
 │  ├─ git/                    # sezione Git
 │  │  └─ index.html           # pagina unica a tab: panoramica, Windows, Linux, comandi, esempi e ricette
 │  ├─ docker/                 # sezione Docker
-│  │  └─ index.html           # pagina unica a tab: panoramica, Windows, Linux, comandi
+│  │  ├─ index.html           # pagina unica a tab: panoramica, Windows, Linux, comandi, approfondimenti
+│  │  └─ troubleshooting.html # dodici errori frequenti: sintomo, causa, diagnosi, soluzione, verifica
 │  ├─ podman/                 # sezione Podman
 │  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, configurazione, approfondimenti
 │  ├─ buildah/                # sezione Buildah
@@ -182,6 +183,23 @@ che le contiene e scorre al titolo, con `scroll-margin-top` per non finire
 sotto la barra superiore. In cima agli Approfondimenti un indice
 (`.section-index`) raccoglie i link a tutte le sezioni; le introduzioni e la
 tabella di troubleshooting rimandano ai paragrafi collegati.
+
+## Pagine Troubleshooting
+
+Le sezioni con molti errori ricorrenti hanno una pagina dedicata,
+`troubleshooting.html`, accanto a `index.html`. La prima è Docker:
+`informatica/docker/troubleshooting.html`.
+
+- Ogni caso è un `<h2>` con il messaggio d'errore nel titolo, così si trova con
+  Ctrl+F e con i motori di ricerca.
+- Dentro il caso l'ordine è fisso: Sintomo, Causa, Diagnosi, Soluzione,
+  Verifica, Varianti. I comandi vanno in `<pre><code>`.
+- In testa alla pagina: tre comandi di raccolta informazioni, la tabella di
+  primo soccorso e l'indice dei casi.
+- La pagina sta in `NAV` sotto la sezione, dopo **Comandi**, e nella card della
+  sezione in `informatica/index.html`.
+- La tabella rapida e gli elenchi "Problemi comuni" delle pagine esistenti
+  rimandano alla pagina completa, senza duplicarne il contenuto.
 
 ## Struttura della home
 

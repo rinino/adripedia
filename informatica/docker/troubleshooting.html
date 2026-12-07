@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting Docker: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting Docker: dodici problemi frequenti, dal daemon che non risponde alla porta occupata, con sintomi, causa, diagnosi, soluzione e verifica.">
+  <link rel="canonical" href="https://adripedia.it/informatica/docker/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/docker/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page">
+      <p class="eyebrow">Sezione &middot; Informatica</p>
+      <h1>Troubleshooting Docker</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso, con il messaggio
+        d&rsquo;errore vero, la causa, i comandi per confermarla e il modo per
+        verificare di aver risolto.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso ha la stessa forma:
+        <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>, <em>Soluzione</em>,
+        <em>Verifica</em> e, quando serve, <em>Varianti</em>. I comandi sono per
+        Linux salvo diversa indicazione. Cerca con Ctrl+F il messaggio che hai
+        davanti: i titoli dei casi sono i messaggi d&rsquo;errore.
+      </div>
+
+      <h2 id="prima">Prima di cercare: tre comandi</h2>
+      <p>
+        Molti errori si spiegano con la versione, il contesto o lo stato del
+        motore. Questi tre comandi fanno parte della diagnosi quasi sempre, e
+        conviene averli gi&agrave; in mano.
+      </p>
+      <pre><code>docker version
+docker info
+docker context ls</code></pre>
+      <p>
+        <code>docker version</code> mostra client e server: se il blocco
+        <em>Server</em> manca o termina con un errore, il problema &egrave; nel
+        daemon e non nell&rsquo;immagine. <code>docker context ls</code>
+        indica con un asterisco il contesto attivo: <code>default</code>,
+        <code>desktop-linux</code> o un contesto rootless.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Cannot connect to the Docker daemon</td>
+              <td><a href="#daemon">Avvia il servizio o correggi il contesto</a></td>
+            </tr>
+            <tr>
+              <td>permission denied su docker.sock</td>
+              <td><a href="#permessi-socket">Gruppo docker e nuova sessione</a></td>
+            </tr>
+            <tr>
+              <td>port is already allocated</td>
+              <td><a href="#porta-occupata">Trova chi occupa la porta</a></td>
+            </tr>
+            <tr>
+              <td>no space left on device</td>
+              <td><a href="#disco-pieno">Misura spazio e cache</a></td>
+            </tr>
+            <tr>
+              <td>Il container esce subito</td>
+              <td><a href="#container-esce">Leggi log e codice di uscita</a></td>
+            </tr>
+            <tr>
+              <td>exec format error</td>
+              <td><a href="#exec-format">Controlla l&rsquo;architettura</a></td>
+            </tr>
+            <tr>
+              <td>exec user process: no such file or directory</td>
+              <td><a href="#no-such-file">Controlla shebang e CRLF</a></td>
+            </tr>
+            <tr>
+              <td>Temporary failure resolving</td>
+              <td><a href="#rete-dns">Prova IP e DNS separatamente</a></td>
+            </tr>
+            <tr>
+              <td>Permission denied su un volume</td>
+              <td><a href="#permessi-volume">Confronta gli UID</a></td>
+            </tr>
+            <tr>
+              <td>toomanyrequests, pull access denied</td>
+              <td><a href="#pull">Login, nome e tag</a></td>
+            </tr>
+            <tr>
+              <td>image is being used by container</td>
+              <td><a href="#immagine-in-uso">Rimuovi il container, poi l&rsquo;immagine</a></td>
+            </tr>
+            <tr>
+              <td>Compose: porta occupata o doppioni</td>
+              <td><a href="#compose">down, ps e --remove-orphans</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#daemon">1. Cannot connect to the Docker daemon</a></li>
+        <li><a href="#permessi-socket">2. permission denied su /var/run/docker.sock</a></li>
+        <li><a href="#porta-occupata">3. port is already allocated</a></li>
+        <li><a href="#disco-pieno">4. no space left on device</a></li>
+        <li><a href="#container-esce">5. Il container esce subito</a></li>
+        <li><a href="#exec-format">6. exec format error</a></li>
+        <li><a href="#no-such-file">7. exec user process caused: no such file or directory</a></li>
+        <li><a href="#rete-dns">8. Niente rete o DNS nel container</a></li>
+        <li><a href="#permessi-volume">9. Permission denied scrivendo su un volume</a></li>
+        <li><a href="#pull">10. Il pull fallisce: limite, accesso, tag</a></li>
+        <li><a href="#immagine-in-uso">11. image is being used by running container</a></li>
+        <li><a href="#compose">12. Compose: porte occupate e container orfani</a></li>
+      </ul>
+
+      <h2 id="daemon">1. Cannot connect to the Docker daemon</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Cannot connect to the Docker daemon at unix:///var/run/docker.sock.
+        Is the docker daemon running?</code> Su Windows pu&ograve; comparire
+        anche <code>error during connect: ... The system cannot find the file
+        specified.</code>
+      </p>
+      <p>
+        <strong>Causa.</strong> Il client cerca un socket dove non c&rsquo;&egrave;
+        nessuno in ascolto. Le cause sono tre: il servizio &egrave; fermo, il
+        contesto attivo punta a un motore diverso, oppure su Windows Docker
+        Desktop non &egrave; avviato o non &egrave; integrato con WSL.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>docker context ls
+docker info
+systemctl status docker</code></pre>
+      <p>
+        Su Windows:
+      </p>
+      <pre><code>Get-Service com.docker.service
+wsl -l -v</code></pre>
+      <p>
+        Se <code>docker context ls</code> mostra un contesto diverso da quello
+        che ti aspetti, il problema &egrave; l&igrave;. Se <code>docker info</code>
+        si interrompe sulla sezione <em>Server</em>, il motore non risponde.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Linux: abilita e avvia il servizio con
+          <code>sudo systemctl enable --now docker</code>, poi controlla
+          <code>systemctl status docker</code>.
+        </li>
+        <li>
+          Se <code>DOCKER_HOST</code> &egrave; impostato, verifica con
+          <code>echo $DOCKER_HOST</code>; per tornare al socket locale usa
+          <code>unset DOCKER_HOST</code> oppure
+          <code>docker context use default</code>.
+        </li>
+        <li>
+          Con il modo rootless il socket sta in
+          <code>$XDG_RUNTIME_DIR/docker.sock</code>: il contesto corretto
+          compare in <code>docker context ls</code> con nome <em>rootless</em>.
+        </li>
+        <li>
+          Windows: apri Docker Desktop, attendi <em>Engine running</em>, poi in
+          <em>Settings &rarr; Resources &rarr; WSL integration</em> attiva la
+          distribuzione che usi. Dopo un cambio di integrazione,
+          <code>wsl --shutdown</code> e riapri il terminale.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>docker run --rm hello-world</code> deve stampare il messaggio di
+        saluto senza errori.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Lo stesso messaggio appare quando il daemon
+        &egrave; su un&rsquo;altra macchina ma <code>DOCKER_HOST</code> punta al
+        socket locale; in WSL senza Docker Desktop serve installare il motore
+        dentro la distribuzione.
+      </p>
+
+      <h2 id="permessi-socket">2. permission denied su /var/run/docker.sock</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>permission denied while trying to connect to the Docker daemon
+        socket at unix:///var/run/docker.sock: ... connect: permission
+        denied</code>. Succede a un utente normale, mentre
+        <code>sudo docker ps</code> funziona.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il socket appartiene a <code>root:docker</code>
+        con permessi <code>0660</code>: chi non &egrave; nel gruppo
+        <code>docker</code> non pu&ograve; aprirlo. Il gruppo potrebbe non
+        esistere, oppure essere stato aggiunto senza riaprire la sessione.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>ls -l /var/run/docker.sock
+id -nG
+getent group docker</code></pre>
+      <p>
+        Se <code>id -nG</code> non elenca <code>docker</code>, il problema
+        &egrave; l&rsquo;appartenenza al gruppo.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Aggiungi l&rsquo;utente:
+          <code>sudo usermod -aG docker "$USER"</code>.
+        </li>
+        <li>
+          Chiudi la sessione e riapri il terminale. In alternativa, per la
+          shell corrente, <code>newgrp docker</code>.
+        </li>
+        <li>
+          Controlla con <code>groups</code> che <code>docker</code> sia
+          presente, poi riprova senza <code>sudo</code>.
+        </li>
+      </ol>
+      <div class="callout warn">
+        <strong>Attenzione.</strong> Appartenere al gruppo <code>docker</code>
+        equivale ad avere i privilegi di root sul sistema: chi pu&ograve; usare
+        il socket pu&ograve; montare <code>/</code> in un container. Se non ti
+        serve, valuta il modo rootless o Podman.
+      </div>
+      <p>
+        <strong>Verifica.</strong> <code>docker ps</code> risponde senza
+        <code>sudo</code> e senza errori di permesso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se <code>sudo docker</code> funziona e senza
+        no, &egrave; confermato il gruppo. Con utenti gestiti da LDAP o Active
+        Directory il gruppo pu&ograve; non essere applicato subito: serve una
+        nuova sessione completa, non solo un altro terminale.
+      </p>
+
+      <h2 id="porta-occupata">3. port is already allocated</h2>
+      <p>
+        <strong>Sintomo.</strong> Su Linux
+        <code>Bind for 0.0.0.0:8080 failed: port is already allocated</code>.
+        Su Windows <code>Ports are not available: exposing port TCP
+        0.0.0.0:8080 ... An attempt was made to access a socket in a way
+        forbidden by its access permissions</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Due processi ascoltano sulla stessa porta:
+        spesso un container vecchio rimasto attivo. Su Windows la porta pu&ograve;
+        cadere in un intervallo riservato da Hyper-V o da WSL, e in quel caso
+        nessun processo &egrave; visibile.
+      </p>
+      <p><strong>Diagnosi.</strong> Su Linux:</p>
+      <pre><code>ss -ltnp 'sport = :8080'
+docker ps --format 'table {{.Names}}\t{{.Ports}}'</code></pre>
+      <p>Su Windows:</p>
+      <pre><code>Get-NetTCPConnection -LocalPort 8080 -State Listen
+netsh interface ipv4 show excludedportrange protocol=tcp</code></pre>
+      <p>
+        Se la porta compare tra gli intervalli esclusi, il problema non &egrave;
+        un programma ma la prenotazione di Windows.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Ferma il container che occupa la porta:
+          <code>docker stop &lt;nome&gt;</code>, oppure
+          <code>docker compose down</code> se arriva da Compose.
+        </li>
+        <li>
+          Cambia la porta host nel mapping:
+          <code>-p 127.0.0.1:8081:8080</code>. Limitarla a
+          <code>127.0.0.1</code> evita anche di esporla sulla rete.
+        </li>
+        <li>
+          Su Windows, se la porta &egrave; in un intervallo escluso, cambia
+          porta; in alternativa, da terminale amministratore,
+          <code>net stop winnat</code>, avvia il container e poi
+          <code>net start winnat</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>docker ps</code> mostra
+        <code>0.0.0.0:8081-&gt;8080/tcp</code> e
+        <code>curl http://localhost:8081</code> risponde.
+      </p>
+      <p>
+        <strong>Varianti.</strong> La porta pu&ograve; essere occupata solo su
+        IPv6: controlla anche <code>[::]:8080</code>. Una VPN o un altro
+        programma di virtualizzazione possono riservare intervalli senza
+        mostrare un listener.
+      </p>
+
+      <h2 id="disco-pieno">4. no space left on device</h2>
+      <p>
+        <strong>Sintomo.</strong> Durante una build:
+        <code>failed to register layer: ... no space left on device</code>, o
+        <code>write /var/lib/docker/...: no space left on device</code>. Su
+        Windows il disco di Docker Desktop arriva a decine di GB.
+      </p>
+      <p>
+        <strong>Causa.</strong> Immagini, layer intermedi, cache di build,
+        volumi e log occupano spazio. Su Windows il disco virtuale di WSL
+        cresce e non si restringe da solo quando liberi spazio all&rsquo;interno.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>df -h /var/lib/docker
+docker system df -v
+du -xh --max-depth=1 /var/lib/docker 2&gt;/dev/null | sort -h</code></pre>
+      <p>
+        <code>docker system df -v</code> distingue immagini, container, volumi e
+        cache di build: &egrave; da l&igrave; che si capisce cosa pesa davvero.
+      </p>
+      <p><strong>Soluzione.</strong> Dal meno invasivo al pi&ugrave; invasivo:</p>
+      <ol>
+        <li><code>docker builder prune</code> per la cache di build.</li>
+        <li><code>docker image prune</code> per le immagini senza tag.</li>
+        <li><code>docker container prune</code> per i container fermi.</li>
+        <li>
+          <code>docker volume ls</code> e rimozione dei volumi che non servono.
+          I volumi contengono dati: controlla prima.
+        </li>
+        <li>
+          <code>docker system prune -a --volumes</code> solo se accetti di
+          perdere tutto ci&ograve; che non &egrave; in esecuzione.
+        </li>
+      </ol>
+      <p>
+        Su Windows: <code>wsl --shutdown</code>, poi compatta il disco virtuale
+        con <code>diskpart</code> o <code>Optimize-VHD</code>, oppure usa
+        <em>Troubleshoot &rarr; Clean / Purge data</em> in Docker Desktop, che
+        per&ograve; azzera immagini e volumi.
+      </p>
+      <p>
+        <strong>Verifica.</strong> <code>docker system df</code> mostra spazio
+        recuperato e <code>df -h</code> conferma il margine libero.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un <code>ENOSPC</code> durante
+        <code>npm install</code> o un file watcher non &egrave; disco pieno ma
+        limite di inotify: alza <code>fs.inotify.max_user_watches</code> in
+        <code>/etc/sysctl.d/</code>. Lo spazio dentro il container
+        (<code>docker exec &lt;nome&gt; df -h</code>) &egrave; un altro filesystem
+        rispetto a quello dell&rsquo;host.
+      </p>
+
+      <h2 id="container-esce">5. Il container esce subito</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>docker ps</code> non lo mostra,
+        <code>docker ps -a</code> dice <code>Exited (0)</code> o
+        <code>Exited (1)</code>, oppure il container continua a riavviarsi.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un container vive finch&eacute; vive il suo
+        processo principale. Se <code>CMD</code> lancia il servizio in
+        background e termina, il container termina con lui; se
+        l&rsquo;applicazione va in errore, termina con un codice diverso da zero.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>docker ps -a
+docker logs --tail 50 &lt;nome&gt;
+docker inspect -f '{{.State.ExitCode}} {{.State.Error}} {{.State.OOMKilled}}' &lt;nome&gt;
+docker run --rm -it --entrypoint sh &lt;immagine&gt;</code></pre>
+      <p>
+        Codici utili: <code>0</code> completato, <code>1</code> errore
+        dell&rsquo;applicazione, <code>125</code> errore di Docker,
+        <code>126</code> comando non eseguibile, <code>127</code> comando non
+        trovato, <code>137</code> SIGKILL (spesso memoria esaurita),
+        <code>139</code> segmentation fault, <code>143</code> SIGTERM.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se il servizio va in background, avvialo in primo piano: per nginx
+          <code>nginx -g 'daemon off;'</code>, per altri programmi l&rsquo;opzione
+          equivalente.
+        </li>
+        <li>
+          Apri una shell nell&rsquo;immagine con
+          <code>docker run --rm -it --entrypoint sh &lt;immagine&gt;</code> ed
+          esegui a mano il comando per vedere l&rsquo;errore reale.
+        </li>
+        <li>
+          Scrivi <code>CMD</code> e <code>ENTRYPOINT</code> in forma exec, per
+          esempio <code>CMD ["nginx", "-g", "daemon off;"]</code>, cos&igrave;
+          il processo &egrave; il PID 1 e riceve i segnali.
+        </li>
+        <li>
+          Per un servizio usa <code>--restart unless-stopped</code>; per un job
+          no, altrimenti riparte all&rsquo;infinito.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>docker ps</code> mostra
+        <code>Up</code> e, se c&rsquo;&egrave; un healthcheck,
+        <code>healthy</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>Exited (137)</code> con
+        <code>OOMKilled true</code> indica un limite di memoria troppo basso o
+        una perdita. <code>Exited (0)</code> in un job di migrazione o in un
+        cron &egrave; il comportamento corretto.
+      </p>
+
+      <h2 id="exec-format">6. exec format error</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>standard_init_linux.go: ... exec user process caused: exec format
+        error</code>, oppure <code>exec /usr/local/bin/app: exec format
+        error</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;immagine &egrave; compilata per
+        un&rsquo;altra architettura: <code>arm64</code> su <code>amd64</code>,
+        o il contrario. Senza emulazione il kernel non sa eseguire il binario.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>uname -m
+docker image inspect --format '{{.Os}}/{{.Architecture}}' &lt;immagine&gt;
+docker buildx ls</code></pre>
+      <p>
+        Un <code>aarch64</code> sull&rsquo;host e <code>linux/amd64</code>
+        nell&rsquo;immagine spiegano l&rsquo;errore.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Usa un&rsquo;immagine pubblicata per la tua architettura, oppure
+          scegli il tag giusto.
+        </li>
+        <li>
+          Se costruisci tu, dichiara la piattaforma:
+          <code>docker buildx build --platform linux/amd64 -t nome .</code>.
+        </li>
+        <li>
+          Per distribuire a pi&ugrave; architetture:
+          <code>--platform linux/amd64,linux/arm64</code> con
+          <code>--push</code> (il build multi-architettura non carica
+          l&rsquo;immagine in locale).
+        </li>
+        <li>
+          Su Windows ARM o Mac Apple Silicon, eseguire un&rsquo;immagine
+          <code>amd64</code> richiede l&rsquo;emulazione: funziona, ma &egrave;
+          lenta.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>docker run --rm &lt;immagine&gt; uname -m</code> restituisce
+        l&rsquo;architettura attesa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Lo stesso messaggio compare con uno script
+        senza shebang valido: in quel caso vedi il caso 7. Su kernel senza
+        <code>binfmt_misc</code> l&rsquo;emulazione va installata, per esempio
+        con <code>docker run --privileged --rm tonistiigi/binfmt --install all</code>.
+      </p>
+
+      <h2 id="no-such-file">7. exec user process caused: no such file or directory</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>exec /entrypoint.sh: no such file or directory</code>, anche se
+        il file esiste e ha i permessi di esecuzione.
+      </p>
+      <p>
+        <strong>Causa.</strong> Due cause classiche: l&rsquo;interprete dello
+        shebang non esiste nell&rsquo;immagine (<code>#!/bin/bash</code> su
+        Alpine, che ha solo <code>sh</code>), oppure lo script ha terminazioni
+        CRLF di Windows: il kernel legge <code>#!/bin/bash\r</code> e cerca un
+        programma che non esiste.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>docker run --rm -it --entrypoint sh &lt;immagine&gt;
+head -1 /entrypoint.sh | od -c | head -2
+file /entrypoint.sh
+ls -l /entrypoint.sh</code></pre>
+      <p>
+        Il segnale &egrave; <code>\r \n</code> alla fine della prima riga.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Converti il file: <code>dos2unix entrypoint.sh</code>, oppure salva
+          con terminazioni LF.
+        </li>
+        <li>
+          Impedisci il ritorno del problema con un
+          <code>.gitattributes</code> che contenga
+          <code>*.sh text eol=lf</code>.
+        </li>
+        <li>
+          Se non puoi toccare il file, correggilo nella build:
+          <code>RUN sed -i 's/\r$//' /entrypoint.sh &amp;&amp; chmod +x /entrypoint.sh</code>.
+        </li>
+        <li>
+          Allinea lo shebang all&rsquo;immagine: <code>#!/bin/sh</code> su
+          Alpine, oppure installa <code>bash</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Ricostruisci e avvia: l&rsquo;errore
+        scompare. <code>docker run --rm &lt;immagine&gt; head -1 /entrypoint.sh | od -c</code>
+        mostra solo <code>\n</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un bind mount pu&ograve; sovrascrivere lo
+        script corretto con una copia CRLF presa dall&rsquo;host. Lo stesso
+        errore appare con <code>#!/usr/bin/env python3</code> se python non
+        &egrave; installato.
+      </p>
+
+      <h2 id="rete-dns">8. Niente rete o DNS nel container</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Temporary failure resolving 'deb.debian.org'</code>,
+        <code>curl: (6) Could not resolve host</code>, oppure
+        <code>apt-get update</code> che fallisce solo durante la build.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il nome non viene risolto: DNS non raggiungibile,
+        rete definita dall&rsquo;utente senza DNS, VPN con MTU sbagliata, proxy
+        aziendale, oppure <code>--network none</code>.
+      </p>
+      <p><strong>Diagnosi.</strong> Distingui indirizzo e nome:</p>
+      <pre><code>docker run --rm alpine sh -c 'ping -c1 1.1.1.1; nslookup example.com'
+docker run --rm alpine cat /etc/resolv.conf
+docker network inspect bridge --format '{{json .Options}}'</code></pre>
+      <p>
+        Se l&rsquo;IP risponde e il nome no, il problema &egrave; il DNS. Se non
+        risponde nemmeno l&rsquo;IP, &egrave; il routing o l&rsquo;MTU.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Prova un DNS esplicito: <code>docker run --rm --dns 1.1.1.1 alpine nslookup example.com</code>.
+        </li>
+        <li>
+          Crea una rete dedicata: <code>docker network create app</code>; i
+          container sulla stessa rete si raggiungono per nome.
+        </li>
+        <li>
+          Dietro VPN, abbassa l&rsquo;MTU:
+          <code>docker network create --opt com.docker.network.driver.mtu=1400 app</code>.
+        </li>
+        <li>
+          Durante la build, passa le variabili del proxy:
+          <code>--build-arg HTTP_PROXY=...</code>,
+          <code>HTTPS_PROXY</code>, <code>NO_PROXY</code>; su Linux puoi
+          provare <code>--network=host</code> per capire se &egrave; la rete
+          della build.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>docker run --rm alpine ping -c1 example.com</code> risolve e
+        risponde.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un firewall sul host pu&ograve; bloccare il
+        forwarding. Se la rete aziendale intercetta TLS, l&rsquo;immagine deve
+        contenere la CA interna. Su Docker Desktop, un
+        <code>/etc/wsl.conf</code> con <code>generateResolvConf = false</code>
+        senza un <code>resolv.conf</code> valido rompe la risoluzione.
+      </p>
+
+      <h2 id="permessi-volume">9. Permission denied scrivendo su un volume</h2>
+      <p>
+        <strong>Sintomo.</strong> L&rsquo;applicazione non riesce a scrivere in
+        <code>/app/data</code> e nei log compare
+        <code>Permission denied</code>, mentre il file system sembra a posto.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;UID o il GID del processo nel container
+        non coincide con il proprietario dei file. Un bind mount conserva i
+        permessi dell&rsquo;host; un volume nuovo appartiene a <code>root</code>.
+      </p>
+      <p><strong>Diagnosi.</strong> Confronta i numeri, non i nomi:</p>
+      <pre><code>id
+docker run --rm -v "$PWD":/app alpine ls -ln /app
+docker exec &lt;nome&gt; id</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Avvia con il tuo utente:
+          <code>docker run --user "$(id -u):$(id -g)" ...</code>.
+        </li>
+        <li>
+          Nel Dockerfile crea un utente non privilegiato e assegna la
+          directory: <code>RUN useradd -u 1000 app &amp;&amp; chown -R app /app</code>,
+          poi <code>USER app</code>.
+        </li>
+        <li>
+          Se i dati appartengono al container, usa un volume con nome invece
+          di un bind mount.
+        </li>
+        <li>
+          Su Fedora e RHEL con SELinux aggiungi l&rsquo;etichetta:
+          <code>-v "$PWD":/app:z</code> (o <code>:Z</code> se il volume &egrave;
+          usato solo da quel container).
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>docker exec &lt;nome&gt; touch /app/data/prova</code> non produce
+        errori.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con <code>userns-remap</code> gli UID sono
+        traslati e i conti cambiano. Su NFS conta <code>root_squash</code>. Su
+        Docker Desktop i permessi sono mediati dalla VM e il comportamento non
+        &egrave; identico a Linux.
+      </p>
+
+      <h2 id="pull">10. Il pull fallisce: limite, accesso, tag</h2>
+      <p>
+        <strong>Sintomo.</strong> Tre messaggi diversi:
+        <code>toomanyrequests: You have reached your pull rate limit</code>,
+        <code>pull access denied for ..., repository does not exist or may
+        require 'docker login'</code>, <code>manifest unknown</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il primo &egrave; il limite di Docker Hub per
+        indirizzo IP, pi&ugrave; basso senza autenticazione. Il secondo &egrave;
+        un nome sbagliato o un registry privato senza login. Il terzo &egrave;
+        un tag che non esiste o &egrave; stato rimosso.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>docker pull nginx:latest
+docker manifest inspect nginx:latest
+docker info | grep -i registry</code></pre>
+      <p>
+        <code>manifest unknown</code> con un nome che sembra giusto indica
+        spesso un tag inesistente; <code>denied</code> indica credenziali o
+        permessi.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Autenticati: <code>docker login</code>. Il limite per utente
+          autenticato &egrave; pi&ugrave; alto di quello anonimo; le soglie
+          possono cambiare, controlla la documentazione di Docker Hub.
+        </li>
+        <li>
+          Se il limite arriva da un IP condiviso (ufficio, VPN, cloud), usa un
+          registry interno o un mirror.
+        </li>
+        <li>
+          Scrivi il nome completo:
+          <code>registry.example.com/team/immagine:tag</code>.
+        </li>
+        <li>
+          Con credenziali scadute, <code>docker logout</code> e poi di nuovo
+          <code>docker login</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>docker pull</code> completa e
+        <code>docker image ls</code> mostra l&rsquo;immagine con il tag atteso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un <code>401 unauthorized</code> con
+        credenziali corrette pu&ograve; dipendere da un token scaduto o
+        dall&rsquo;autenticazione a due fattori. Su GHCR e altri registry il
+        token deve avere lo scope di lettura sul pacchetto.
+      </p>
+
+      <h2 id="immagine-in-uso">11. image is being used by running container</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>conflict: unable to delete &lt;id&gt; (cannot be forced) - image
+        is being used by running container</code>, oppure
+        <code>image is being used by stopped container</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un container, anche fermo, fa riferimento
+        all&rsquo;immagine. Docker non la elimina finch&eacute; esiste quel
+        riferimento.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>docker ps -a --filter ancestor=&lt;immagine&gt;
+docker image ls --filter dangling=true</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Rimuovi prima il container: <code>docker rm &lt;nome&gt;</code>.
+        </li>
+        <li>
+          Poi l&rsquo;immagine: <code>docker rmi &lt;immagine&gt;</code>.
+        </li>
+        <li>
+          <code>docker rmi -f</code> esiste, ma salta i controlli: usalo solo
+          se sai che il container non serve.
+        </li>
+        <li>
+          Per le immagini <code>&lt;none&gt;</code>:
+          <code>docker image prune</code>; per la cache,
+          <code>docker builder prune</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>docker image ls</code> non mostra
+        pi&ugrave; l&rsquo;immagine, oppure mostra solo i tag che vuoi tenere.
+      </p>
+      <p>
+        <strong>Varianti.</strong> La stessa immagine pu&ograve; avere pi&ugrave;
+        tag: rimuovere un tag non elimina i layer finch&eacute; resta un altro
+        riferimento. I container creati da Compose vanno rimossi con
+        <code>docker compose down</code>, altrimenti restano fuori dal
+        controllo diretto.
+      </p>
+
+      <h2 id="compose">12. Compose: porte occupate e container orfani</h2>
+      <p>
+        <strong>Sintomo.</strong> Dopo una modifica a <code>compose.yaml</code>,
+        <code>docker compose up</code> fallisce con
+        <code>port is already allocated</code>, oppure compaiono due copie dello
+        stesso servizio, o un container &laquo;sparisce&raquo; da
+        <code>docker compose ps</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il progetto Compose ha un nome che deriva dalla
+        cartella o da <code>-p</code>. Se il nome cambia, i vecchi container
+        restano attivi sotto il nome precedente; se il file cambia, i container
+        esistenti possono non essere ricreati.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>docker compose ls
+docker compose ps
+docker ps --format 'table {{.Names}}\t{{.Label "com.docker.compose.project"}}\t{{.Ports}}'</code></pre>
+      <p>
+        La colonna del progetto mostra se ci sono due progetti con nomi diversi
+        sulla stessa porta.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Chiudi il progetto giusto: <code>docker compose down</code>. Se il
+          nome &egrave; diverso, indica <code>-p nome</code>.
+        </li>
+        <li>
+          Ricrea i container: <code>docker compose up --force-recreate</code>.
+        </li>
+        <li>
+          Rimuovi i residui: <code>docker compose up --remove-orphans</code>.
+        </li>
+        <li>
+          Fissa il nome del progetto con <code>name:</code> in cima al file
+          oppure con <code>-p</code>, cos&igrave; non cambia se rinomini la
+          cartella.
+        </li>
+        <li>
+          Controlla il risultato mergiato dei file con
+          <code>docker compose config</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>docker compose ps</code> mostra un solo
+        servizio per nome e le porte attese; <code>docker compose config</code>
+        non mostra override inattesi.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>depends_on</code> senza healthcheck non
+        aspetta che il servizio sia pronto, solo che sia avviato. Il campo
+        <code>version:</code> &egrave; obsoleto in Compose v2: viene ignorato con
+        un avviso.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata a dicembre 2026 sulla documentazione
+        ufficiale e sui messaggi delle versioni recenti. Comandi e opzioni
+        cambiano tra versioni: controlla la tua con <code>docker version</code>
+        prima di applicare una modifica a un sistema reale, e prova in un
+        ambiente di test quando il dubbio riguarda dati o volumi.
+      </p>
+      <ul>
+        <li><a href="https://docs.docker.com/engine/daemon/" target="_blank" rel="noopener">Docker Docs &mdash; Daemon</a></li>
+        <li><a href="https://docs.docker.com/engine/security/rootless/" target="_blank" rel="noopener">Docker Docs &mdash; Rootless mode</a></li>
+        <li><a href="https://docs.docker.com/engine/network/" target="_blank" rel="noopener">Docker Docs &mdash; Networking</a></li>
+        <li><a href="https://docs.docker.com/engine/storage/" target="_blank" rel="noopener">Docker Docs &mdash; Storage</a></li>
+        <li><a href="https://docs.docker.com/desktop/features/wsl/" target="_blank" rel="noopener">Docker Docs &mdash; WSL 2 backend</a></li>
+        <li><a href="https://docs.docker.com/compose/" target="_blank" rel="noopener">Docker Docs &mdash; Compose</a></li>
+        <li><a href="https://docs.docker.com/docker-hub/usage/pulls/" target="_blank" rel="noopener">Docker Docs &mdash; Pull rate limit</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani e la cheat sheet vedi
+        <a href="index.html#comandi">Docker &mdash; Comandi</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione Docker</span>
+        <span class="footer-right">
+          <span>Versione documentata: <code>29.9.3</code></span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>

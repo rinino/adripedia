@@ -512,6 +512,10 @@ winget uninstall --id Docker.DockerDesktop -e</code></pre>
             <li><strong>WSL lento o bloccato:</strong> esegui <code>wsl --update</code> e riavvia Docker Desktop.</li>
             <li><strong>Porta gi&agrave; occupata:</strong> cambia la porta host nel mapping, per esempio <code>-p 8081:80</code>.</li>
           </ul>
+          <p>
+            Per i casi completi, con diagnosi, soluzione e verifica, vedi
+            <a href="troubleshooting.html">Troubleshooting Docker</a>.
+          </p>
         </section>
 
         <!-- ================================================================
@@ -704,6 +708,10 @@ sudo rm -rf /var/lib/containerd</code></pre>
             <li><strong>Spazio esaurito:</strong> controlla con <code>docker system df</code> e libera con <code>docker system prune</code>.</li>
             <li><strong>Build lente:</strong> aggiungi un <code>.dockerignore</code> e sfrutta la cache dei layer.</li>
           </ul>
+          <p>
+            Per i casi completi, con diagnosi, soluzione e verifica, vedi
+            <a href="troubleshooting.html">Troubleshooting Docker</a>.
+          </p>
         </section>
 
         <!-- ================================================================
@@ -1035,6 +1043,11 @@ docker compose down</code></pre>
               </tbody>
             </table>
           </div>
+          <p>
+            Questa tabella &egrave; un promemoria rapido. La versione estesa di
+            ogni caso, con causa, diagnosi e verifica, &egrave; in
+            <a href="troubleshooting.html">Troubleshooting Docker</a>.
+          </p>
         </section>
 
         <!-- ================================================================

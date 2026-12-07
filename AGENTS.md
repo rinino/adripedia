@@ -128,6 +128,23 @@ o nuova finalità.
   Cookie Policy e testo del banner; verifica che **Rifiuta** non produca
   richieste a Google.
 
+## Pagine troubleshooting
+
+Le sezioni con errori ricorrenti hanno una pagina `troubleshooting.html` accanto
+a `index.html`; la prima è `informatica/docker/troubleshooting.html`.
+
+1. Un caso per `<h2>`, con il messaggio d'errore nel titolo: si deve trovare con
+   Ctrl+F e con i motori di ricerca.
+2. Dentro il caso l'ordine è fisso: Sintomo, Causa, Diagnosi, Soluzione,
+   Verifica, Varianti. I comandi vanno in `<pre><code>`.
+3. In testa alla pagina: comandi di raccolta informazioni, tabella di primo
+   soccorso e indice dei casi con anchor.
+4. Aggiungi la voce in `NAV` dopo **Comandi** e aggiorna la card della sezione
+   in `informatica/index.html`.
+5. Le tabelle rapide e gli elenchi "Problemi comuni" delle pagine esistenti
+   rimandano alla pagina completa, senza duplicarne il contenuto.
+6. Vale tutto il SEO obbligatorio, compresi sitemap e conteggi della home.
+
 ## SEO obbligatorio
 
 Ogni pagina pubblicata deve avere:

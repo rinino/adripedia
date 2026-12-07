@@ -101,6 +101,7 @@
                 { text: "Installazione Windows", href: "informatica/docker/index.html#windows" },
                 { text: "Installazione Linux", href: "informatica/docker/index.html#linux" },
                 { text: "Comandi", href: "informatica/docker/index.html#comandi" },
+                { text: "Troubleshooting", href: "informatica/docker/troubleshooting.html" },
                 { text: "Approfondimenti", href: "informatica/docker/index.html#approfondimenti" }
               ]
             },
