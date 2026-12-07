@@ -49,7 +49,8 @@ adripedia/
 │  ├─ podman/                 # sezione Podman
 │  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, configurazione, approfondimenti
 │  ├─ buildah/                # sezione Buildah
-│  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, configurazione, approfondimenti
+│  │  ├─ index.html           # pagina unica a tab: panoramica, installazione, comandi, configurazione, approfondimenti
+│  │  └─ troubleshooting.html # dodici errori frequenti: rootless, overlay, registry, reti, runtime, cache, storage
 │  ├─ kubernetes/             # sezione Kubernetes
 │  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, approfondimenti, CKA
 │  ├─ java-kubernetes/        # sezione Java su Kubernetes
@@ -194,7 +195,7 @@ tabella di troubleshooting rimandano ai paragrafi collegati.
 Le sezioni con molti errori ricorrenti hanno una pagina dedicata,
 `troubleshooting.html`, accanto a `index.html`. La prima è stata Docker
 (`informatica/docker/troubleshooting.html`); la stessa struttura vale per Linux,
-Git e WSL.
+Git, WSL, OpenCode e Buildah.
 
 - Ogni caso è un `<h2>` con il messaggio d'errore nel titolo, così si trova con
   Ctrl+F e con i motori di ricerca.

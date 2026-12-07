@@ -124,6 +124,7 @@
                 { text: "Panoramica", href: "informatica/buildah/index.html#panoramica" },
                 { text: "Installazione", href: "informatica/buildah/index.html#installazione" },
                 { text: "Comandi", href: "informatica/buildah/index.html#comandi" },
+                { text: "Troubleshooting", href: "informatica/buildah/troubleshooting.html" },
                 { text: "Configurazione", href: "informatica/buildah/index.html#configurazione" },
                 { text: "Approfondimenti", href: "informatica/buildah/index.html#approfondimenti" }
               ]

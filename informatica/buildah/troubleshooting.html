@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting Buildah: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting Buildah: dodici problemi frequenti, dagli helper rootless all&rsquo;overlay, dai registry alle reti, dalla cache alle immagini non visibili in Podman.">
+  <link rel="canonical" href="https://adripedia.it/informatica/buildah/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/buildah/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; Buildah</p>
+      <h1>Troubleshooting Buildah</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso, con il messaggio vero,
+        la causa, i comandi per confermarla e il modo per verificare di aver
+        risolto.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. Buildah gira solo su Linux: i comandi valgono per la
+        shell Linux, anche dentro WSL 2 o una macchina virtuale. Cerca con la
+        casella qui sotto o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: newuidmap, overlay, registry, rete, cache, Podman&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        Questi comandi dicono che versione gira, con quale driver di storage,
+        con quale runtime e con quale mappatura degli utenti. Sono la base di
+        quasi ogni diagnosi.
+      </p>
+      <pre><code>buildah --version
+buildah info
+buildah info --format '{{.store.GraphDriverName}}'
+buildah unshare cat /proc/self/uid_map</code></pre>
+      <p>
+        <code>buildah info</code> riporta driver, runtime OCI e percorso dello
+        storage; l&rsquo;ultimo comando mostra la mappatura degli utenti nel
+        namespace rootless.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>newuidmap: not found</code></td>
+              <td><a href="#newuidmap">Installa il pacchetto <code>uidmap</code></a></td>
+            </tr>
+            <tr>
+              <td><code>no subuid ranges</code></td>
+              <td><a href="#subuid">Controlla <code>/etc/subuid</code> e <code>/etc/subgid</code></a></td>
+            </tr>
+            <tr>
+              <td><code>Error during unshare(CLONE_NEWUSER)</code></td>
+              <td><a href="#unshare">Namespace utente disabilitati o bloccati</a></td>
+            </tr>
+            <tr>
+              <td><code>overlay: invalid argument</code></td>
+              <td><a href="#overlay-driver">Passa a <code>fuse-overlayfs</code> o <code>vfs</code></a></td>
+            </tr>
+            <tr>
+              <td><code>permission denied</code> su <code>buildah mount</code></td>
+              <td><a href="#mount">Esegui dentro <code>buildah unshare</code></a></td>
+            </tr>
+            <tr>
+              <td><code>short-name resolution enforced</code></td>
+              <td><a href="#nome-breve">Usa un riferimento completo</a></td>
+            </tr>
+            <tr>
+              <td><code>x509: certificate signed by unknown authority</code></td>
+              <td><a href="#tls">CA interna e registry HTTP</a></td>
+            </tr>
+            <tr>
+              <td><code>unauthorized: authentication required</code></td>
+              <td><a href="#login">Credenziali di Buildah, non di Docker</a></td>
+            </tr>
+            <tr>
+              <td><code>pasta</code> mancante o rete assente nel build</td>
+              <td><a href="#rete">Rete rootless e DNS</a></td>
+            </tr>
+            <tr>
+              <td><code>runc: command not found</code></td>
+              <td><a href="#runtime">Installa <code>runc</code> o <code>crun</code></a></td>
+            </tr>
+            <tr>
+              <td>La seconda build &egrave; lenta come la prima</td>
+              <td><a href="#cache">Layer e cache</a></td>
+            </tr>
+            <tr>
+              <td>L&rsquo;immagine non compare in Podman o Docker</td>
+              <td><a href="#storage">Storage e utente diverso</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#newuidmap">1. newuidmap: not found</a></li>
+        <li><a href="#subuid">2. no subuid ranges for user</a></li>
+        <li><a href="#unshare">3. Error during unshare(CLONE_NEWUSER)</a></li>
+        <li><a href="#overlay-driver">4. overlay: invalid argument</a></li>
+        <li><a href="#mount">5. permission denied su buildah mount</a></li>
+        <li><a href="#nome-breve">6. short-name resolution enforced</a></li>
+        <li><a href="#tls">7. x509: certificate signed by unknown authority</a></li>
+        <li><a href="#login">8. unauthorized: authentication required</a></li>
+        <li><a href="#rete">9. Nessuna rete o DNS dentro il build</a></li>
+        <li><a href="#runtime">10. runc: command not found</a></li>
+        <li><a href="#cache">11. La cache non viene usata</a></li>
+        <li><a href="#storage">12. L&rsquo;immagine non compare in Podman o Docker</a></li>
+      </ul>
+
+      <h2 id="newuidmap">1. newuidmap: not found</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>newuidmap: executable file not found in $PATH</code> oppure
+        <code>newgidmap: not found</code>, e la build rootless si ferma
+        subito.
+      </p>
+      <p>
+        <strong>Causa.</strong> Mancano gli helper che traducono gli ID tra il
+        namespace utente e il sistema. Sono pacchetti separati da Buildah:
+        <code>uidmap</code> su Debian e Ubuntu, <code>shadow-utils</code> o
+        <code>shadow</code> su altre distribuzioni, a seconda della famiglia.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>command -v newuidmap newgidmap
+buildah info
+id -u</code></pre>
+      <p>
+        Se <code>command -v</code> non stampa nulla, gli helper non sono
+        installati o non sono nel <code>PATH</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Su Debian e Ubuntu: <code>sudo apt install uidmap</code>.
+        </li>
+        <li>
+          Su Fedora e RHEL: <code>sudo dnf install shadow-utils</code>, che
+          fornisce anche <code>newuidmap</code> e <code>newgidmap</code>.
+        </li>
+        <li>
+          Su Arch: <code>sudo pacman -S shadow</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>command -v newuidmap newgidmap</code>
+        stampa due percorsi e una build rootless di prova completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se gli helper ci sono ma Buildah non li
+        vede, controlla il <code>PATH</code> della sessione: <code>sudo</code> e
+        systemd non usano sempre lo stesso percorso della shell interattiva. In
+        un container servono anche i privilegi per crearli.
+      </p>
+
+      <h2 id="subuid">2. no subuid ranges for user</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>no subuid ranges for user</code>, <code>cannot find UID/GID for
+        user</code> oppure una mappatura vuota in
+        <code>/proc/self/uid_map</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;utente non ha intervalli assegnati in
+        <code>/etc/subuid</code> e <code>/etc/subgid</code>. Senza intervalli
+        Buildah non pu&ograve; costruire un namespace con pi&ugrave; utenti.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>grep "$USER" /etc/subuid /etc/subgid
+buildah unshare cat /proc/self/uid_map
+getent passwd "$USER"</code></pre>
+      <p>
+        La mappatura sana contiene almeno due righe e una dimensione maggiore di
+        zero. Se <code>grep</code> non trova nulla, il caso &egrave; questo.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Aggiungi gli intervalli:
+          <code>sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER"</code>.
+          Su sistemi senza <code>usermod</code> aggiornati, modifica i due file
+          a mano.
+        </li>
+        <li>
+          Apri una nuova sessione: la mappatura viene letta al login.
+        </li>
+        <li>
+          Verifica che il tuo utente non compaia con un intervallo vuoto o
+          duplicato.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>grep "$USER" /etc/subuid</code> mostra
+        l&rsquo;intervallo e <code>buildah unshare cat /proc/self/uid_map</code>
+        restituisce una mappatura completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su alcuni sistemi gli intervalli sono gestiti
+        da <code>useradd</code> o da un file in <code>/etc/subuid.d/</code>. Se
+        l&rsquo;utente viene da un dominio o da un container, l&rsquo;ID locale
+        pu&ograve; non avere un intervallo assegnabile.
+      </p>
+
+      <h2 id="unshare">3. Error during unshare(CLONE_NEWUSER)</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Error during unshare(CLONE_NEWUSER): Operation not permitted</code>
+        oppure <code>cannot clone: Operation not permitted</code>, anche con gli
+        helper installati.
+      </p>
+      <p>
+        <strong>Causa.</strong> I namespace utente non sono disponibili: kernel
+        che li disabilita, restrizioni di <code>sysctl</code>, AppArmor o
+        seccomp, un container esterno senza i privilegi necessari, oppure
+        l&rsquo;esecuzione dentro un altro sandbox.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>sysctl kernel.unprivileged_userns_clone
+cat /proc/sys/user/max_user_namespaces
+buildah unshare id
+cat /proc/self/status | grep -i seccomp</code></pre>
+      <p>
+        Se <code>max_user_namespaces</code> &egrave; <code>0</code> o
+        <code>unprivileged_userns_clone</code> vale <code>0</code>, il blocco
+        &egrave; nel kernel.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riattiva i namespace utente:
+          <code>sudo sysctl -w kernel.unprivileged_userns_clone=1</code> e
+          <code>sudo sysctl -w user.max_user_namespaces=15000</code>, poi rendi
+          la modifica persistente in <code>/etc/sysctl.d/</code>.
+        </li>
+        <li>
+          Se il blocco viene da AppArmor, dalla distribuzione o da un criterio
+          aziendale, allenta solo la regola necessaria: non disattivare il
+          profilo di sicurezza globale.
+        </li>
+        <li>
+          Dentro un container esterno servono <code>--privileged</code> o i
+          namespace e i mount necessari; valuta di costruire su una macchina
+          Linux, non dentro un container gia&agrave; isolato.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>buildah unshare id</code> stampa un ID
+        mappato e la build riparte.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su Ubuntu <code>kernel.apparmor_restrict_unprivileged_userns</code>
+        pu&ograve; limitare i namespace: aggiorna il profilo o usa una
+        configurazione supportata. In WSL 2 i namespace funzionano, ma vanno
+        verificati con <code>cat /proc/sys/user/max_user_namespaces</code>.
+      </p>
+
+      <h2 id="overlay-driver">4. overlay: invalid argument</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>overlay: invalid argument</code>,
+        <code>overlay on ... not supported</code> oppure
+        <code>failed to mount overlay</code> durante la creazione del container
+        di build.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;overlay nativo non &egrave; utilizzabile
+        nel namespace utente: kernel vecchio, file system sottostante non
+        compatibile, SELinux o restrizioni del mount. Buildah prova overlay e,
+        se non riesce, deve ripiegare su <code>fuse-overlayfs</code> o
+        <code>vfs</code>.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>buildah info --format '{{.store.GraphDriverName}}'
+grep -E 'overlay|fuse-overlayfs' /etc/containers/storage.conf
+uname -r</code></pre>
+      <p>
+        Controlla anche che <code>fuse-overlayfs</code> sia installato se lo
+        storage.conf lo prevede.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Installa <code>fuse-overlayfs</code> dal package manager e verifica
+          che <code>storage.conf</code> lo usi per l&rsquo;uso rootless.
+        </li>
+        <li>
+          Se il file system sottostante non supporta overlay, sposta lo storage
+          su un file system compatibile, per esempio ext4 o XFS.
+        </li>
+        <li>
+          Come ripiego usa <code>--storage-driver=vfs</code>: funziona sempre,
+          ma consuma molto spazio ed &egrave; pi&ugrave; lento.
+        </li>
+        <li>
+          Dopo un cambio di driver, pulisci lo storage con
+          <code>buildah prune</code> e ricostruisci le immagini.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>buildah info --format
+        '{{.store.GraphDriverName}}'</code> mostra il driver scelto e una build
+        di prova completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su NFS e su alcune configurazioni di
+        rootless, overlay non &egrave; affidabile: meglio <code>vfs</code>.
+        Passare a <code>vfs</code> non corregge un errore di permessi, che resta
+        un caso separato.
+      </p>
+
+      <h2 id="mount">5. permission denied su buildah mount</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>permission denied</code> su <code>buildah mount</code>, oppure
+        <code>buildah run</code> non riesce a entrare nel container di lavoro
+        con un utente non root.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il mount di un container rootless richiede un
+        namespace dedicato: senza <code>buildah unshare</code> il comando gira
+        nel namespace dell&rsquo;utente e non ha i privilegi per il mount.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>buildah containers
+buildah unshare id
+buildah unshare buildah mount</code></pre>
+      <p>
+        Se il comando funziona dentro <code>unshare</code> e fallisce fuori, la
+        causa &egrave; il namespace.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Esegui la sequenza dentro un solo namespace:
+          <code>buildah unshare</code>, poi <code>buildah mount</code> e le
+          operazioni sui file, infine <code>exit</code>.
+        </li>
+        <li>
+          Per uno script, avvolgi tutto in una shell:
+          <code>buildah unshare sh -c '...'</code>, cos&igrave; il mount e le
+          modifiche restano nello stesso namespace.
+        </li>
+        <li>
+          Con <code>sudo</code> il comportamento cambia: non mescolare comandi
+          root e rootless sullo stesso container di lavoro.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>buildah mount</code> stampa il punto di
+        mount e i file sono leggibili e scrivibili.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se anche <code>unshare</code> fallisce, il
+        problema &egrave; nei namespace utente: vedi il caso 3. Su SELinux un
+        contesto errato pu&ograve; negare l&rsquo;accesso anche con i permessi
+        POSIX corretti: controlla con <code>ls -Z</code>.
+      </p>
+
+      <h2 id="nome-breve">6. short-name resolution enforced</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>short-name resolution enforced but cannot prompt without a TTY</code>
+        oppure <code>image not known</code> con un nome come
+        <code>alpine:3.20</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Buildah non indovina il registry per i nomi
+        brevi. In una shell interattiva pu&ograve; chiedere quale usare; in CI,
+        in uno script o in un container senza TTY non pu&ograve; e si ferma.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>grep unqualified-search-registries /etc/containers/registries.conf
+buildah pull docker.io/library/alpine:3.20</code></pre>
+      <p>
+        Se il riferimento completo funziona, il problema &egrave; solo la
+        risoluzione del nome breve.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Usa sempre il nome completo nel Containerfile e nei comandi:
+          <code>docker.io/library/alpine:3.20</code>.
+        </li>
+        <li>
+          Oppure dichiara i registry di ricerca in
+          <code>/etc/containers/registries.conf</code>:
+          <code>unqualified-search-registries = ["docker.io"]</code>.
+        </li>
+        <li>
+          Per un singolo comando, indica il transport:
+          <code>buildah from docker://alpine:3.20</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>buildah from alpine:3.20</code> crea il
+        container di lavoro senza domande, anche in uno script.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In un contesto aziendale i registry di
+        ricerca possono essere pi&ugrave; di uno: l&rsquo;ordine decide quale
+        immagine vince. Non aggiungere registry pubblici non fidati solo per far
+        sparire l&rsquo;errore.
+      </p>
+
+      <h2 id="tls">7. x509: certificate signed by unknown authority</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>x509: certificate signed by unknown authority</code>,
+        <code>server certificate verification failed</code> oppure
+        <code>http: server gave HTTP response to HTTPS client</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il registry usa un certificato firmato da una CA
+        interna non presente nel trust store, oppure &egrave; raggiungibile solo
+        in HTTP. Un proxy che intercetta TLS produce lo stesso errore.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>curl -v https://registry.esempio.it/v2/
+openssl s_client -connect registry.esempio.it:443 -showcerts</code></pre>
+      <p>
+        <code>curl</code> e <code>openssl</code> mostrano la catena e il nome
+        del certificato: se falliscono anche loro, il problema non &egrave; di
+        Buildah.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Copia la CA interna in
+          <code>/etc/containers/certs.d/registry.esempio.it/ca.crt</code>, poi
+          riprova.
+        </li>
+        <li>
+          Se il registry &egrave; davvero HTTP, dichiaralo nel file
+          <code>/etc/containers/registries.conf</code> come
+          <code>insecure = true</code> per quel dominio, oppure usa
+          <code>--tls-verify=false</code> solo per una prova.
+        </li>
+        <li>
+          Se c&rsquo;&egrave; un proxy aziendale, configura
+          <code>HTTPS_PROXY</code> e la CA del proxy.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>buildah pull</code> dal registry
+        completa senza errori di certificato.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Disattivare la verifica TLS in modo permanente
+        apre la porta a un attacco man-in-the-middle: usalo solo in una rete di
+        test. Anche un orologio sbagliato fa sembrare scaduto un certificato
+        valido.
+      </p>
+
+      <h2 id="login">8. unauthorized: authentication required</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>unauthorized: authentication required</code>,
+        <code>denied: requested access to the resource is denied</code> oppure
+        un push rifiutato dal registry.
+      </p>
+      <p>
+        <strong>Causa.</strong> Buildah non vede le credenziali, il token
+        &egrave; scaduto, l&rsquo;utente non ha i permessi sul repository,
+        oppure hai fatto <code>docker login</code> e presumevi che valesse anche
+        per Buildah. I due file di autenticazione sono separati.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>buildah login --get-login quay.io
+buildah login -u utente quay.io
+echo "$REGISTRY_AUTH_FILE"
+ls -l "${XDG_RUNTIME_DIR}/containers/auth.json"</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Accedi con Buildah: <code>buildah login -u utente quay.io</code>.
+        </li>
+        <li>
+          In CI usa un file dedicato:
+          <code>export REGISTRY_AUTH_FILE="$PWD/auth.json"</code> e
+          <code>--password-stdin</code>.
+        </li>
+        <li>
+          Verifica che il token abbia i permessi di scrittura sul repository,
+          non solo di lettura.
+        </li>
+        <li>
+          Dopo un cambio di account, esci e rientra:
+          <code>buildah logout quay.io</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>buildah login --get-login quay.io</code>
+        stampa l&rsquo;utente e il push completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Non copiare <code>auth.json</code> nel
+        repository: contiene segreti. Un registry con autenticazione a due
+        fattori richiede un token applicativo, non la password dell&rsquo;account.
+      </p>
+
+      <h2 id="rete">9. Nessuna rete o DNS dentro il build</h2>
+      <p>
+        <strong>Sintomo.</strong> Un <code>RUN</code> che scarica pacchetti
+        fallisce con <code>Temporary failure resolving</code> o
+        <code>Network is unreachable</code>; a volte solo la rete rootless non
+        funziona.
+      </p>
+      <p>
+        <strong>Causa.</strong> Manca <code>pasta</code> o il helper di rete
+        rootless, il build usa <code>--network=none</code>, oppure una rete con
+        nome &egrave; richiesta in rootless, dove non &egrave; disponibile.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>command -v pasta slirp4netns
+buildah run --network=host CONTAINER -- cat /etc/resolv.conf
+buildah build --network=host -t prova .</code></pre>
+      <p>
+        Se con <code>--network=host</code> la rete funziona, il problema &egrave;
+        nella configurazione di rete del build e non nel Containerfile.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Installa <code>pasta</code> (pacchetto <code>passt</code> su molte
+          distribuzioni) oppure <code>slirp4netns</code>.
+        </li>
+        <li>
+          In rootless usa <code>--network=host</code> per una build che deve
+          scaricare pacchetti, oppure <code>--network=none</code> se non serve
+          rete.
+        </li>
+        <li>
+          Le reti con nome create da Podman sono utilizzabili nel build solo
+          rootful: in rootless resta host o none.
+        </li>
+        <li>
+          Se il DNS &egrave; l&rsquo;unico problema, passa un resolver con
+          <code>--dns 1.1.1.1</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il passo <code>RUN</code> che scaricava
+        completa e l&rsquo;immagine viene creata.
+      </p>
+      <p>
+        <strong>Varianti.</strong> La rete durante il build non &egrave; quella
+        del container finale: un&rsquo;immagine pu&ograve; costruirsi con host e
+        girare con una rete isolata. Non lasciare <code>--network=host</code>
+        in una pipeline senza motivo.
+      </p>
+
+      <h2 id="runtime">10. runc: command not found</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>runc: command not found</code>,
+        <code>error creating runtime: ... not found</code> oppure
+        <code>buildah run</code> fallisce mentre <code>buildah from</code>
+        funziona.
+      </p>
+      <p>
+        <strong>Causa.</strong> Manca il runtime OCI configurato, oppure
+        Buildah punta a un binario che non esiste. Il runtime serve per
+        <code>RUN</code> e per eseguire comandi, non per creare l&rsquo;immagine.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>buildah info --format '{{.host.OCIRuntime}}'
+command -v runc crun
+cat /etc/containers/containers.conf | grep -i runtime</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Installa il runtime indicato: <code>runc</code> o <code>crun</code>,
+          secondo la distribuzione.
+        </li>
+        <li>
+          Se preferisci l&rsquo;altro, imposta <code>runtime = "crun"</code> in
+          <code>/etc/containers/containers.conf</code> o passa
+          <code>--runtime crun</code>.
+        </li>
+        <li>
+          Dopo l&rsquo;installazione verifica che il percorso sia assoluto e
+          eseguibile.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>buildah info --format
+        '{{.host.OCIRuntime}}'</code> mostra un percorso esistente e
+        <code>buildah run</code> esegue un comando.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In un container di build molto minimal il
+        runtime pu&ograve; mancare anche se Buildah &egrave; installato: il
+        pacchetto non lo tira sempre dentro. Su SELinux un runtime bloccato
+        produce un errore diverso, con il contesto nel messaggio.
+      </p>
+
+      <h2 id="cache">11. La cache non viene usata</h2>
+      <p>
+        <strong>Sintomo.</strong> La seconda build impiega quanto la prima;
+        ogni <code>RUN</code> viene rieseguito, anche se il Containerfile non
+        &egrave; cambiato.
+      </p>
+      <p>
+        <strong>Causa.</strong> Senza <code>--layers</code> Buildah non conserva
+        la cache dei passi intermedi. La cache si invalida anche quando cambia
+        un&rsquo;istruzione precedente, un file copiato o un argomento.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>buildah build --layers -t prova .
+buildah images
+buildah history prova</code></pre>
+      <p>
+        <code>buildah history</code> mostra i passi e aiuta a capire quale
+        istruzione ha invalidato la cache.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Attiva i layer: <code>buildah build --layers -t nome .</code>, oppure
+          <code>buildah bud --layers</code>.
+        </li>
+        <li>
+          Metti per prime le istruzioni stabili e per ultime quelle che cambiano
+          spesso: copia prima i file di dipendenze, poi il codice.
+        </li>
+        <li>
+          Evita <code>COPY . .</code> all&rsquo;inizio: un file qualsiasi
+          modificato invalida tutto.
+        </li>
+        <li>
+          Usa <code>--no-cache</code> solo quando vuoi davvero ricostruire da
+          zero, per esempio per un aggiornamento di sicurezza.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> La seconda build salta i passi gi&agrave;
+        eseguiti e <code>buildah history</code> mostra i layer attesi.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Anche un <code>ARG</code> che cambia valore o
+        un timestamp nel <code>RUN</code> invalidano la cache. In CI la cache
+        &egrave; locale alla macchina: senza uno storage condiviso o un registry
+        di cache, ogni runner riparte da zero.
+      </p>
+
+      <h2 id="storage">12. L&rsquo;immagine non compare in Podman o Docker</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>buildah images</code> elenca
+        l&rsquo;immagine, ma <code>podman images</code> o
+        <code>docker images</code> non la vedono.
+      </p>
+      <p>
+        <strong>Causa.</strong> Buildah e Podman condividono lo storage solo se
+        girano con lo stesso utente e lo stesso driver; Docker usa uno storage
+        completamente separato, gestito dal suo daemon. Un&rsquo;immagine
+        costruita come root non &egrave; visibile all&rsquo;utente normale, e
+        viceversa.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>buildah images
+podman images
+sudo buildah images
+buildah info --format '{{.store.GraphRoot}}'</code></pre>
+      <p>
+        Confronta utente, driver e <code>GraphRoot</code>: se cambiano,
+        l&rsquo;immagine &egrave; in un altro deposito.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Costruisci e usa l&rsquo;immagine con lo stesso utente:
+          <code>podman images</code> vede quelle di Buildah rootless.
+        </li>
+        <li>
+          Per Docker, trasferisci l&rsquo;immagine:
+          <code>buildah push nome docker-daemon:nome:tag</code>, oppure
+          esportala con <code>buildah push nome oci-archive:nome.tar</code> e
+          importala.
+        </li>
+        <li>
+          Se hai costruito con <code>sudo</code>, cerca l&rsquo;immagine con
+          <code>sudo buildah images</code> o ricostruisci senza root.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>podman images</code> mostra
+        l&rsquo;immagine con lo stesso tag e <code>podman run</code> la avvia.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Per un&rsquo;altra architettura usa
+        <code>--arch</code> e un manifest:
+        <code>buildah build --arch arm64</code>, poi
+        <code>buildah manifest create</code> e <code>buildah manifest add</code>.
+        Eseguire un&rsquo;immagine di un&rsquo;altra architettura senza
+        emulazione produce <code>exec format error</code>.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata a dicembre 2026 sulla documentazione di
+        Buildah 1.46.0 e dei progetti containers. Messaggi e opzioni cambiano
+        tra versioni e distribuzioni: controlla la tua con
+        <code>buildah --version</code> e <code>buildah info</code>, e prova in
+        un ambiente di test prima di cambiare driver, namespace o
+        configurazione dei registry.
+      </p>
+      <ul>
+        <li><a href="https://github.com/podman-container-tools/buildah/blob/main/docs/troubleshooting.md" target="_blank" rel="noopener">Buildah &mdash; Troubleshooting</a></li>
+        <li><a href="https://github.com/containers/storage/blob/main/docs/containers-storage.conf.5.md" target="_blank" rel="noopener">containers-storage &mdash; storage.conf</a></li>
+        <li><a href="https://github.com/containers/image/blob/main/docs/containers-registries.conf.5.md" target="_blank" rel="noopener">containers-image &mdash; registries.conf</a></li>
+        <li><a href="https://github.com/containers/common/blob/main/docs/containers.conf.5.md" target="_blank" rel="noopener">containers/common &mdash; containers.conf</a></li>
+        <li><a href="https://buildah.io/" target="_blank" rel="noopener">Buildah &mdash; sito ufficiale</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani vedi
+        <a href="index.html">la panoramica della sezione Buildah</a>; per
+        l&rsquo;uso rootless e i processi interni,
+        <a href="index.html#rootless">la sezione dedicata</a>. Per i container
+        che eseguono le immagini, <a href="../podman/index.html">Podman</a> e
+        <a href="../docker/index.html">Docker</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione Buildah</span>
+        <span class="footer-right">
+          <span>Troubleshooting &middot; aggiornata il 7 dicembre 2026</span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>
