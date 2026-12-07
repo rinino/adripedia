@@ -81,7 +81,8 @@
                 { text: "File system e permessi", href: "informatica/linux/filesystem.html" },
                 { text: "Processi e risorse", href: "informatica/linux/processi.html" },
                 { text: "systemd", href: "informatica/linux/systemd.html" },
-                { text: "vi e Vim", href: "informatica/linux/vi-vim.html" }
+                { text: "vi e Vim", href: "informatica/linux/vi-vim.html" },
+                { text: "Troubleshooting", href: "informatica/linux/troubleshooting.html" }
               ]
             },
             {

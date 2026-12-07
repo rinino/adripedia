@@ -38,7 +38,8 @@ adripedia/
 │  │  ├─ filesystem.html      # file system e permessi: FHS, inode, link, ACL, mount, ext4/XFS/Btrfs/overlayfs, recupero
 │  │  ├─ processi.html        # processi e risorse: fork/exec, segnali, scheduler, limiti, cgroup v2, namespace, OOM killer
 │  │  ├─ systemd.html         # systemd: unità, service, target, timer, socket, journald, boot, cgroup, hardening, casi pratici
-│  │  └─ vi-vim.html          # vi e Vim: modalità, operatori, registri, regex, macro, finestre, configurazione, plugin, recupero
+│  │  ├─ vi-vim.html          # vi e Vim: modalità, operatori, registri, regex, macro, finestre, configurazione, plugin, recupero
+│  │  └─ troubleshooting.html # dodici errori frequenti: permessi, disco, systemd, SSH, apt, porte, log, OOM, orologio
 │  ├─ git/                    # sezione Git
 │  │  └─ index.html           # pagina unica a tab: panoramica, Windows, Linux, comandi, esempi e ricette
 │  ├─ docker/                 # sezione Docker
@@ -133,8 +134,8 @@ con indice interno e glossario cercabile, più sei approfondimenti senza tab
 (`modelli`, `prompt`, `skill`, `mcp`, `agenti`, `laboratorio`). Anche Linux è
 una sezione a pagine separate: la panoramica è discorsiva, le pagine tecniche
 non usano tab. Sono pubblicate la panoramica, l'installazione da riga di comando,
-il kernel, il file system e i permessi, i processi e le risorse, systemd, e la
-guida a vi e Vim; le altre arrivano una alla volta.
+il kernel, il file system e i permessi, i processi e le risorse, systemd, la
+guida a vi e Vim e la pagina Troubleshooting; le altre arrivano una alla volta.
 
 ```html
 <div class="tabs" data-tabs>

@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting Linux: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting Linux: dodici problemi frequenti, dai permessi al disco pieno, da systemd a SSH, con sintomo, causa, diagnosi, soluzione e verifica.">
+  <link rel="canonical" href="https://adripedia.it/informatica/linux/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/linux/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; Linux</p>
+      <h1>Troubleshooting Linux</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso su un sistema Linux, con
+        il messaggio vero, la causa, i comandi per confermarla e il modo per
+        verificare di aver risolto.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. I comandi che modificano il sistema sono in
+        <code>sudo</code>; quelli di sola lettura no. Cerca con la casella qui
+        sotto o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: permessi, disco, systemd, SSH, inode&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        Quasi ogni diagnosi comincia da qui: cosa gira, come &egrave; montato il
+        file system, cosa dicono il journal e la memoria.
+      </p>
+      <pre><code>uname -r
+findmnt -T .
+journalctl -xe
+free -h</code></pre>
+      <p>
+        <code>findmnt -T .</code> dice su quale file system ti trovi e con quali
+        opzioni &egrave; montato: chiarisce subito i casi di sola lettura,
+        <code>noexec</code> e spazio pieno.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Permission denied</code></td>
+              <td><a href="#permessi">Guarda proprietario, modo e directory superiori</a></td>
+            </tr>
+            <tr>
+              <td><code>No space left on device</code> con spazio libero</td>
+              <td><a href="#disco-pieno">Controlla inode e file cancellati ancora aperti</a></td>
+            </tr>
+            <tr>
+              <td>Il servizio systemd non parte</td>
+              <td><a href="#systemd">Leggi lo stato e il journal dell&rsquo;unit&agrave;</a></td>
+            </tr>
+            <tr>
+              <td><code>Permission denied (publickey)</code></td>
+              <td><a href="#ssh">Permessi di ~/.ssh e contesto SELinux</a></td>
+            </tr>
+            <tr>
+              <td><code>command not found</code></td>
+              <td><a href="#command-not-found">Controlla PATH e posizione del binario</a></td>
+            </tr>
+            <tr>
+              <td><code>Could not get lock</code> di apt o dpkg</td>
+              <td><a href="#apt-lock">Trova il processo e riprendi l&rsquo;installazione</a></td>
+            </tr>
+            <tr>
+              <td><code>Address already in use</code></td>
+              <td><a href="#porta-occupata">Trova chi ascolta sulla porta</a></td>
+            </tr>
+            <tr>
+              <td>Journal e log che riempiono il disco</td>
+              <td><a href="#log">Misura e limita journald</a></td>
+            </tr>
+            <tr>
+              <td><code>Too many open files</code></td>
+              <td><a href="#troppi-file">Limiti di sessione e di servizio</a></td>
+            </tr>
+            <tr>
+              <td>Processo ucciso senza spiegazione</td>
+              <td><a href="#oom">Cerca OOM killer nel kernel log</a></td>
+            </tr>
+            <tr>
+              <td><code>Read-only file system</code></td>
+              <td><a href="#read-only">Errori I/O e rimontaggio</a></td>
+            </tr>
+            <tr>
+              <td>Ora sbagliata o certificati rifiutati</td>
+              <td><a href="#orario">Sincronizza con NTP</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#permessi">1. Permission denied</a></li>
+        <li><a href="#disco-pieno">2. No space left on device (ma lo spazio c&rsquo;&egrave;)</a></li>
+        <li><a href="#systemd">3. Il servizio systemd non parte</a></li>
+        <li><a href="#ssh">4. SSH: Permission denied (publickey)</a></li>
+        <li><a href="#command-not-found">5. command not found</a></li>
+        <li><a href="#apt-lock">6. apt o dpkg bloccati</a></li>
+        <li><a href="#porta-occupata">7. Address already in use</a></li>
+        <li><a href="#log">8. Journal e log che riempiono il disco</a></li>
+        <li><a href="#troppi-file">9. Too many open files</a></li>
+        <li><a href="#oom">10. Il processo viene ucciso: OOM killer</a></li>
+        <li><a href="#read-only">11. Read-only file system</a></li>
+        <li><a href="#orario">12. Ora sbagliata e certificati</a></li>
+      </ul>
+
+      <h2 id="permessi">1. Permission denied</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>bash: ./script.sh: Permission denied</code>,
+        <code>cat: /etc/qualcosa: Permission denied</code>,
+        <code>mkdir: cannot create directory ...: Permission denied</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il modo del file non concede l&rsquo;operazione,
+        oppure manca il bit di esecuzione su una directory superiore: per
+        attraversare una cartella serve <code>x</code>, non <code>r</code>. Altre
+        cause: proprietario diverso da chi esegue, <code>noexec</code> sul
+        mount, SELinux o AppArmor.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>ls -l /percorso/file
+namei -l /percorso/file
+getfacl /percorso/file
+findmnt -T /percorso/file</code></pre>
+      <p>
+        <code>namei -l</code> mostra i permessi di ogni componente del
+        percorso: &egrave; il comando che risolve la maggior parte dei casi in
+        cui il file &laquo;sembra a posto&raquo;.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se il file &egrave; tuo e basta eseguirlo:
+          <code>chmod u+x script.sh</code>.
+        </li>
+        <li>
+          Se il proprietario &egrave; sbagliato:
+          <code>sudo chown "$USER": script.sh</code>.
+        </li>
+        <li>
+          Se manca il permesso di attraversamento su una directory:
+          <code>chmod o+x /percorso</code>, oppure sposta il file altrove.
+        </li>
+        <li>
+          Per concedere l&rsquo;accesso a un solo utente senza cambiare il
+          gruppo: <code>setfacl -m u:nome:rx /percorso</code>.
+        </li>
+        <li>
+          Se <code>findmnt</code> mostra <code>noexec</code>, rimonta con
+          <code>sudo mount -o remount,exec /punto</code> oppure sposta
+          l&rsquo;eseguibile in una partizione che lo consente.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Ripeti l&rsquo;operazione che falliva, senza
+        <code>sudo</code>: se funziona con l&rsquo;utente giusto, il problema
+        era nei permessi.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su SELinux, <code>ls -Z</code> mostra il
+        contesto e <code>sudo restorecon -Rv /percorso</code> lo ripristina.
+        <code>Permission denied</code> su una chiave SSH ha una causa diversa:
+        vedi il caso 4. Su <code>/dev/kvm</code> o sulla stampante serve
+        l&rsquo;appartenenza al gruppo del dispositivo.
+      </p>
+
+      <h2 id="disco-pieno">2. No space left on device (ma lo spazio c&rsquo;&egrave;)</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>No space left on device</code> mentre <code>df -h</code> mostra
+        spazio libero. Oppure il sistema rallenta e i servizi non scrivono
+        pi&ugrave;.
+      </p>
+      <p>
+        <strong>Causa.</strong> Tre famiglie: inode esauriti (molti file
+        piccoli), file cancellati ma ancora aperti da un processo, blocchi
+        riservati a root su ext4. Su volumi montati da container o immagini
+        pu&ograve; essere il file system sottostante a essere pieno.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>df -h
+df -i
+lsof +L1
+du -xh --max-depth=1 / 2&gt;/dev/null | sort -h | tail -20</code></pre>
+      <p>
+        <code>df -i</code> con <code>IUse%</code> al 100% spiega l&rsquo;errore
+        anche con spazio libero. <code>lsof +L1</code> elenca i file cancellati
+        ancora aperti: lo spazio torna solo quando il processo li chiude.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Elimina ci&ograve; che non serve, partendo dalle directory pi&ugrave;
+          grandi trovate con <code>du</code>.
+        </li>
+        <li>
+          Se un file cancellato &egrave; ancora aperto, riavvia il servizio che
+          lo tiene: <code>sudo systemctl restart nome</code>. Non serve
+          riavviare tutto.
+        </li>
+        <li>
+          Su ext4 puoi ridurre i blocchi riservati:
+          <code>sudo tune2fs -m 1 /dev/sdXN</code> (da 5% a 1%), con cautela su
+          partizioni di sistema.
+        </li>
+        <li>
+          Se gli inode sono finiti, non si aumentano a file system montato:
+          servono un backup e una ricreazione, oppure una migrazione a XFS, che
+          alloca gli inode dinamicamente.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>df -h</code> e <code>df -i</code>
+        tornano sotto il 100% e il comando che falliva funziona.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un container che scrive in un volume pu&ograve;
+        riempire il disco dell&rsquo;host senza che <code>df</code> dentro il
+        container lo mostri. I file di log in <code>/var/log</code> meritano un
+        controllo a parte: vedi il caso 8.
+      </p>
+
+      <h2 id="systemd">3. Il servizio systemd non parte</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Job for nome.service failed because the control process exited with
+        error code</code>, <code>Unit nome.service not found</code>, oppure lo
+        stato resta <code>failed</code> o <code>activating</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Unit&agrave; non ricaricata dopo una modifica,
+        <code>ExecStart</code> che punta a un file inesistente o non eseguibile,
+        <code>Type=</code> sbagliato, utente o variabili d&rsquo;ambiente
+        mancanti, dipendenze non soddisfatte.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>systemctl status nome.service
+journalctl -xeu nome.service
+systemctl cat nome.service
+systemctl show -p ExecStart -p User -p Environment nome.service</code></pre>
+      <p>
+        Nel journal cerca <code>status=203/EXEC</code> (comando non eseguibile o
+        path errato), <code>status=200/CHDIR</code> (directory di lavoro
+        mancante), <code>status=226/NAMESPACE</code> (opzioni di isolamento
+        incompatibili).
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Dopo aver modificato un file in <code>/etc/systemd/system/</code>:
+          <code>sudo systemctl daemon-reload</code>.
+        </li>
+        <li>
+          Verifica il percorso di <code>ExecStart</code> con
+          <code>command -v programma</code>: systemd non usa il PATH della tua
+          shell e richiede il percorso assoluto.
+        </li>
+        <li>
+          Controlla che il file sia eseguibile e che lo shebang esista:
+          <code>ls -l</code> e <code>head -1</code>.
+        </li>
+        <li>
+          Se il servizio ha bisogno di variabili, dichiarale con
+          <code>Environment=</code> o <code>EnvironmentFile=</code>; non
+          eredita quelle della shell.
+        </li>
+        <li>
+          Se il servizio &egrave; di lungo periodo e non fa fork, usa
+          <code>Type=simple</code> o <code>Type=notify</code>, non
+          <code>Type=forking</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>systemctl is-active nome.service</code> restituisce
+        <code>active</code> e <code>journalctl -u nome -n 20</code> non mostra
+        errori recenti.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un&rsquo;unit&agrave; utente va gestita con
+        <code>systemctl --user</code> e richiede
+        <code>loginctl enable-linger</code> per restare attiva senza sessione.
+        Se l&rsquo;unit&agrave; esiste ma non viene trovata, controlla il nome e
+        <code>systemctl list-unit-files | grep nome</code>.
+      </p>
+
+      <h2 id="ssh">4. SSH: Permission denied (publickey)</h2>
+      <p>
+        <strong>Sintomo.</strong> La connessione si chiude con
+        <code>nome@host: Permission denied (publickey)</code>, mentre la
+        password o la chiave sembrano corrette.
+      </p>
+      <p>
+        <strong>Causa.</strong> Permessi troppo aperti su <code>~/.ssh</code> o
+        su <code>authorized_keys</code>, proprietario sbagliato, home non
+        attraversabile, contesto SELinux errato, chiave non presente nel file
+        giusto o autenticazione a chiave disattivata nel server.
+      </p>
+      <p><strong>Diagnosi.</strong> Sul client:</p>
+      <pre><code>ssh -vvv nome@host</code></pre>
+      <p>Sul server:</p>
+      <pre><code>ls -ld ~ ~/.ssh ~/.ssh/authorized_keys
+tail -20 /var/log/auth.log
+journalctl -u ssh -n 30</code></pre>
+      <p>
+        Le righe <em>Offering public key</em> e <em>Server accepts key</em> nel
+        debug del client dicono se la chiave viene proposta e accettata.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Sistema i permessi: home <code>755</code> o <code>750</code>,
+          <code>~/.ssh</code> <code>700</code>,
+          <code>authorized_keys</code> <code>600</code>, proprietario
+          l&rsquo;utente.
+        </li>
+        <li>
+          Aggiungi la chiave pubblica con
+          <code>ssh-copy-id nome@host</code>, che imposta anche i permessi.
+        </li>
+        <li>
+          Su SELinux: <code>sudo restorecon -Rv ~/.ssh</code>.
+        </li>
+        <li>
+          Nel server controlla <code>/etc/ssh/sshd_config</code>:
+          <code>PubkeyAuthentication yes</code>,
+          <code>AuthorizedKeysFile .ssh/authorized_keys</code>,
+          <code>AllowUsers</code>; poi <code>sudo systemctl reload ssh</code>
+          (o <code>sshd</code>).
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>ssh -o PreferredAuthentications=publickey nome@host</code>
+        entra senza chiedere la password.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se <code>sshd</code> non riparte dopo la
+        modifica, la configurazione &egrave; invalida:
+        <code>sudo sshd -t</code>. Con chiavi in un agent, controlla
+        <code>ssh-add -l</code>. Attenzione a non chiudere la sessione aperta
+        prima di aver verificato l&rsquo;accesso.
+      </p>
+
+      <h2 id="command-not-found">5. command not found</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>bash: nome: command not found</code>, oppure
+        <code>sudo: nome: command not found</code>, anche se il pacchetto
+        risulta installato.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il binario non &egrave; in <code>PATH</code>, la
+        shell ha una cache vecchia, il comando &egrave; in
+        <code>/usr/sbin</code> e l&rsquo;utente non ha quel percorso, oppure il
+        pacchetto installa solo una libreria e non l&rsquo;eseguibile.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>command -v nome
+type -a nome
+echo "$PATH"
+dpkg -L pacchetto | grep bin/</code></pre>
+      <p>
+        Su RPM: <code>rpm -ql pacchetto | grep bin/</code>; per sapere quale
+        pacchetto contiene un file:
+        <code>dnf provides '*/nome'</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se il binario esiste altrove, chiamalo con il percorso completo o
+          aggiungi la directory a <code>PATH</code>.
+        </li>
+        <li>
+          Se hai appena installato qualcosa, svuota la cache della shell:
+          <code>hash -r</code>.
+        </li>
+        <li>
+          Se manca davvero, installa il pacchetto che lo contiene; su Debian
+          <code>apt-file search nome</code> aiuta a trovarlo.
+        </li>
+        <li>
+          Per i comandi di amministrazione, usa <code>sudo</code> con il
+          percorso completo: <code>sudo /usr/sbin/nome</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>command -v nome</code> stampa un
+        percorso e il comando parte con l&rsquo;utente che ti interessa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con <code>snap</code> o <code>flatpak</code>
+        il percorso &egrave; in <code>/snap/bin</code> o in
+        <code>/var/lib/flatpak/exports/bin</code>. Un comando che funziona con
+        <code>sudo</code> ma non senza indica un problema di <code>PATH</code>
+        per utente, non di installazione.
+      </p>
+
+      <h2 id="apt-lock">6. apt o dpkg bloccati</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Could not get lock /var/lib/dpkg/lock-frontend. It is held by
+        process ...</code>, oppure
+        <code>dpkg was interrupted, you must manually run 'dpkg --configure -a'</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un altro processo sta usando apt: un
+        aggiornamento automatico, un&rsquo;altra finestra, un&rsquo;installazione
+        interrotta. Uccidere il processo senza capire cosa sta facendo pu&ograve;
+        lasciare il database dpkg incoerente.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>ps aux | grep -E 'apt|dpkg'
+sudo lsof /var/lib/dpkg/lock-frontend</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Aspetta che il processo finisca, se &egrave; un aggiornamento
+          automatico: di solito dura pochi minuti.
+        </li>
+        <li>
+          Se &egrave; bloccato da tempo, chiudi il programma che lo ha lanciato;
+          solo come ultima risorsa interrompi il processo con
+          <code>sudo kill PID</code>.
+        </li>
+        <li>
+          Riprendi l&rsquo;installazione interrotta:
+          <code>sudo dpkg --configure -a</code>, poi
+          <code>sudo apt --fix-broken install</code>.
+        </li>
+        <li>
+          Se il problema &egrave; una chiave scaduta, l&rsquo;errore contiene
+          <code>NO_PUBKEY</code>: importa la chiave nel keyring indicato dal
+          repository, non con il vecchio <code>apt-key</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>sudo apt update</code> termina senza errori e
+        <code>sudo dpkg --audit</code> non segnala pacchetti in stato
+        inconsistente.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su Fedora e RHEL il messaggio &egrave;
+        <code>Failed to obtain the transaction lock</code>: in quel caso il
+        processo &egrave; <code>dnf</code> o <code>packagekit</code>. Non
+        rimuovere a mano i file di lock se non sei sicuro che nessun processo li
+        usi.
+      </p>
+
+      <h2 id="porta-occupata">7. Address already in use</h2>
+      <p>
+        <strong>Sintomo.</strong> Il servizio non parte e scrive
+        <code>bind: Address already in use</code>, oppure
+        <code>listen tcp :8080: bind: address already in use</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un altro processo ascolta sulla stessa porta,
+        spesso un&rsquo;istanza precedente del servizio o un&rsquo;unit&agrave;
+        socket di systemd che tiene la porta al posto del servizio.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>sudo ss -ltnp 'sport = :8080'
+sudo lsof -i :8080
+systemctl list-sockets | grep 8080</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se &egrave; un&rsquo;istanza vecchia del tuo servizio, fermala:
+          <code>sudo systemctl stop nome</code>.
+        </li>
+        <li>
+          Se &egrave; un altro programma, cambia la porta nella configurazione
+          del servizio che vuoi avviare.
+        </li>
+        <li>
+          Se la porta &egrave; gestita da socket activation, agisci
+          sull&rsquo;unit&agrave; <code>.socket</code>:
+          <code>systemctl status nome.socket</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>ss -ltnp 'sport = :8080'</code> mostra
+        il tuo servizio e <code>curl</code> o il client rispondono.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Le connessioni in <code>TIME_WAIT</code> non
+        impediscono un nuovo ascolto se il programma usa
+        <code>SO_REUSEADDR</code>: &egrave; un falso allarme comune.
+        <code>Address already in use</code> pu&ograve; arrivare anche da un
+        container o da una macchina virtuale sulla stessa interfaccia.
+      </p>
+
+      <h2 id="log">8. Journal e log che riempiono il disco</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>/var/log</code> o il journal crescono senza limite fino a
+        riempire la partizione; nei casi peggiori il servizio di logging si
+        ferma.
+      </p>
+      <p>
+        <strong>Causa.</strong> journald senza limite di dimensione, log di
+        applicazioni molto verbose, <code>logrotate</code> non configurato o
+        fallito, servizi che scrivono in loop.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>journalctl --disk-usage
+sudo du -xh --max-depth=1 /var/log | sort -h | tail
+sudo journalctl -p err -b --no-pager | tail -20</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riduci subito lo spazio del journal:
+          <code>sudo journalctl --vacuum-size=500M</code> o
+          <code>--vacuum-time=2weeks</code>.
+        </li>
+        <li>
+          Imposta un limite permanente in
+          <code>/etc/systemd/journald.conf</code>:
+          <code>SystemMaxUse=500M</code>,
+          <code>SystemKeepFree=1G</code>, poi
+          <code>sudo systemctl restart systemd-journald</code>.
+        </li>
+        <li>
+          Controlla che <code>logrotate</code> giri:
+          <code>systemctl status logrotate.timer</code>; prova a mano con
+          <code>sudo logrotate -d /etc/logrotate.conf</code> per vedere cosa
+          farebbe.
+        </li>
+        <li>
+          Se un servizio scrive in loop, il problema &egrave; il servizio:
+          correggi la causa, non solo il file di log.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>journalctl --disk-usage</code> resta sotto il limite e
+        <code>df -h</code> mostra spazio recuperato.
+      </p>
+      <p>
+        <strong>Varianti.</strong> I log in un container non passano da
+        journald: si gestiscono con il driver di logging di Docker o con la
+        rotazione del servizio. Su sistemi con <code>rsyslog</code> la
+        configurazione &egrave; in <code>/etc/rsyslog.d/</code>.
+      </p>
+
+      <h2 id="troppi-file">9. Too many open files</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Too many open files</code> o
+        <code>EMFILE: too many open files</code> in un servizio, spesso sotto
+        carico o con molte connessioni.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il limite di file aperti per processo
+        (<code>ulimit -n</code>) &egrave; troppo basso per il carico, oppure il
+        programma perde descrittori e non li chiude.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>ulimit -n
+cat /proc/$(pidof nome)/limits | grep 'open files'
+sudo lsof -p PID | wc -l
+sysctl fs.file-max</code></pre>
+      <p>
+        Se il numero di descrittori cresce nel tempo senza stabilizzarsi,
+        &egrave; una perdita nel programma, non un limite troppo basso.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Per un servizio systemd:
+          <code>LimitNOFILE=65536</code> nella unit&agrave;, poi
+          <code>sudo systemctl daemon-reload</code> e riavvio.
+        </li>
+        <li>
+          Per una sessione interattiva: <code>ulimit -n 65536</code>, oppure
+          <code>nofile</code> in <code>/etc/security/limits.conf</code>.
+        </li>
+        <li>
+          Alza il limite di sistema solo se serve:
+          <code>fs.file-max</code> in <code>/etc/sysctl.d/</code>.
+        </li>
+        <li>
+          Se il conteggio cresce, correggi l&rsquo;applicazione o riavviala
+          come misura temporanea.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>cat /proc/$(pidof nome)/limits | grep 'open files'</code> mostra
+        il nuovo limite e l&rsquo;errore non compare sotto lo stesso carico.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Alcuni programmi leggono il limite
+        all&rsquo;avvio: modifica la configurazione e riavvia, non basta
+        cambiarlo a caldo. Nei container il limite dipende anche dal runtime e
+        dal <code>LimitNOFILE</code> dell&rsquo;unit&agrave; che li avvia.
+      </p>
+
+      <h2 id="oom">10. Il processo viene ucciso: OOM killer</h2>
+      <p>
+        <strong>Sintomo.</strong> Un processo sparisce senza errore
+        dell&rsquo;applicazione, o il servizio viene terminato con
+        <code>Killed</code>. Nel kernel log compare
+        <code>Out of memory: Killed process ...</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il sistema ha esaurito memoria e swap; il kernel
+        sceglie un processo da terminare. Pu&ograve; essere un picco, una perdita
+        di memoria o un limite di cgroup troppo basso.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>dmesg -T | grep -i -E 'oom|killed process'
+journalctl -k -b | grep -i oom
+systemd-cgtop
+free -h</code></pre>
+      <p>
+        Il kernel indica il processo e la quantit&agrave; di memoria: quello
+        &egrave; il punto di partenza, non necessariamente la causa.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riduci il consumo: limita cache, worker o heap dell&rsquo;applicazione.
+        </li>
+        <li>
+          Imposta un limite esplicito nel servizio con
+          <code>MemoryMax=</code> o <code>MemoryHigh=</code>, cos&igrave; il
+          sistema agisce sul singolo servizio invece di uccidere altro.
+        </li>
+        <li>
+          Aggiungi swap se il carico ha picchi prevedibili, sapendo che rallenta
+          invece di risolvere.
+        </li>
+        <li>
+          Se il consumo cresce nel tempo, cerca la perdita di memoria
+          nell&rsquo;applicazione: <code>ps_mem</code> o
+          <code>/proc/PID/smaps</code> aiutano a capire.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Sotto lo stesso carico il servizio resta
+        attivo e <code>journalctl -k</code> non registra nuovi OOM.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>systemd-oomd</code> pu&ograve;
+        terminare processi in base alla pressione di memoria, con un messaggio
+        diverso: <code>journalctl -u systemd-oomd</code>. Nei container il
+        limite del cgroup uccide il processo con <code>137</code>, come in
+        Docker.
+      </p>
+
+      <h2 id="read-only">11. Read-only file system</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Read-only file system</code> durante una scrittura, anche con
+        <code>sudo</code>, mentre prima funzionava.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il kernel ha rimontato il file system in sola
+        lettura dopo un errore I/O, oppure &egrave; stato montato cos&igrave; per
+        scelta. Spesso c&rsquo;&egrave; un disco o un supporto che sta cedendo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>findmnt -T /percorso
+dmesg -T | tail -50
+sudo smartctl -a /dev/sdX</code></pre>
+      <p>
+        Cerca <code>EXT4-fs error</code> o <code>I/O error</code> nel kernel
+        log: se ci sono, il rimontaggio in scrittura &egrave; solo un tappo.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se il mount &egrave; volutamente in sola lettura, rimonta:
+          <code>sudo mount -o remount,rw /punto</code>.
+        </li>
+        <li>
+          Se ci sono errori I/O, salva i dati, smonta il file system e lancia
+          <code>sudo fsck -f /dev/sdXN</code> da un sistema di recupero.
+        </li>
+        <li>
+          Controlla la salute del disco con <code>smartctl</code>: un disco che
+          rimonta in sola lettura di solito ha un problema fisico.
+        </li>
+        <li>
+          Se il problema &egrave; su una partizione di sistema e non riesci a
+          rimontarla, pianifica un riavvio in modalit&agrave; recupero.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>findmnt -T /percorso</code> mostra
+        <code>rw</code> e una scrittura di prova funziona.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Anche un filesystem montato da un&rsquo;unit&agrave;
+        con opzioni di sola lettura, o un overlay di container, produce lo
+        stesso messaggio. Su NFS pu&ograve; essere il server a esportare in sola
+        lettura.
+      </p>
+
+      <h2 id="orario">12. Ora sbagliata e certificati</h2>
+      <p>
+        <strong>Sintomo.</strong> L&rsquo;orologio &egrave; avanti o indietro di
+        minuti o ore; <code>apt</code>, <code>curl</code> o il browser rifiutano
+        un certificato con <code>certificate is not yet valid</code> o
+        <code>certificate has expired</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;orologio non &egrave; sincronizzato, il
+        fuso orario &egrave; sbagliato, oppure la macchina &egrave; rimasta
+        spenta a lungo e l&rsquo;RTC ha derive. La validit&agrave; dei
+        certificati dipende dall&rsquo;ora esatta.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>timedatectl
+date -u
+timedatectl timesync-status</code></pre>
+      <p>
+        <code>System clock synchronized: no</code> &egrave; il segnale: senza
+        sincronizzazione i certificati possono fallire anche se sono validi.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Attiva la sincronizzazione:
+          <code>sudo timedatectl set-ntp true</code>.
+        </li>
+        <li>
+          Imposta il fuso corretto:
+          <code>sudo timedatectl set-timezone Europe/Rome</code>.
+        </li>
+        <li>
+          Su sistemi senza <code>systemd-timesyncd</code>, configura
+          <code>chrony</code> e controlla con
+          <code>chronyc tracking</code>.
+        </li>
+        <li>
+          Se l&rsquo;ora &egrave; molto distante, la sincronizzazione pu&ograve;
+          richiedere qualche minuto o un riavvio del servizio NTP.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>timedatectl</code> mostra
+        <code>System clock synchronized: yes</code> e il certificato viene
+        accettato.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In una macchina virtuale l&rsquo;ora pu&ograve;
+        derivare se l&rsquo;hypervisor non la sincronizza dopo una sospensione.
+        Un certificato scaduto davvero non si risolve con l&rsquo;orologio:
+        controlla la data di scadenza con
+        <code>openssl x509 -enddate -noout -in cert.pem</code>.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata a dicembre 2026 sulla documentazione
+        ufficiale di systemd, OpenSSH, util-linux e delle principali
+        distribuzioni. Comandi e messaggi cambiano tra versioni e famiglie:
+        controlla le tue con <code>uname -r</code> e
+        <code>cat /etc/os-release</code>, e prova in un ambiente di test quando
+        la modifica riguarda dischi, permessi o servizi di sistema.
+      </p>
+      <ul>
+        <li><a href="https://www.freedesktop.org/software/systemd/man/latest/systemctl.html" target="_blank" rel="noopener">systemd &mdash; systemctl</a></li>
+        <li><a href="https://www.freedesktop.org/software/systemd/man/latest/journalctl.html" target="_blank" rel="noopener">systemd &mdash; journalctl</a></li>
+        <li><a href="https://www.openssh.com/manual.html" target="_blank" rel="noopener">OpenSSH &mdash; manuali</a></li>
+        <li><a href="https://man7.org/linux/man-pages/man8/mount.8.html" target="_blank" rel="noopener">man7 &mdash; mount</a></li>
+        <li><a href="https://www.kernel.org/doc/html/latest/admin-guide/mm/concepts.html" target="_blank" rel="noopener">Kernel &mdash; Memory management</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani vedi
+        <a href="index.html">la panoramica della sezione Linux</a>; per il file
+        system e i permessi in dettaglio,
+        <a href="filesystem.html">File system e permessi</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione Linux</span>
+        <span class="footer-right">
+          <span>Troubleshooting &middot; aggiornata il 7 dicembre 2026</span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>
