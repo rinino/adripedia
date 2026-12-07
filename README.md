@@ -195,7 +195,9 @@ Le sezioni con molti errori ricorrenti hanno una pagina dedicata,
 - Dentro il caso l'ordine è fisso: Sintomo, Causa, Diagnosi, Soluzione,
   Verifica, Varianti. I comandi vanno in `<pre><code>`.
 - In testa alla pagina: tre comandi di raccolta informazioni, la tabella di
-  primo soccorso e l'indice dei casi.
+  primo soccorso e l'indice dei casi, con il blocco `.cmd-search` come nelle
+  pagine Linux: il `<main>` porta `data-cmd-search-scope` e la tabella di primo
+  soccorso `data-cmd-table`, con i messaggi letterali in `<code>`.
 - La pagina sta in `NAV` sotto la sezione, dopo **Comandi**, e nella card della
   sezione in `informatica/index.html`.
 - La tabella rapida e gli elenchi "Problemi comuni" delle pagine esistenti

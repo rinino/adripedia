@@ -515,6 +515,11 @@
        indicizza solo le tabelle marcate con data-cmd-table. */
     var pageScope = panel.id !== "comandi";
 
+    /* Nelle pagine senza tab si cercano anche messaggi e argomenti, non solo
+       comandi: il conteggio dei risultati usa parole neutre. */
+    var resultOne = pageScope ? "risultato" : "comando";
+    var resultMany = pageScope ? "risultati" : "comandi";
+
     /* Il tab Esempi, quando c'è, entra nella stessa ricerca. */
     var panels = [panel, document.getElementById("esempi")].filter(Boolean);
 
@@ -780,7 +785,7 @@
 
       if (!list.length) {
         close();
-        if (hint) hint.textContent = "Nessun comando trovato.";
+        if (hint) hint.textContent = "Nessun " + resultOne + " trovato.";
         return;
       }
 
@@ -820,7 +825,9 @@
 
       if (hint) {
         hint.textContent =
-          list.length === 1 ? "1 comando trovato." : list.length + " comandi trovati.";
+          list.length === 1
+            ? "1 " + resultOne + " trovato."
+            : list.length + " " + resultMany + " trovati.";
       }
 
       setActive(0, false);

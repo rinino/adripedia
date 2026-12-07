@@ -137,8 +137,10 @@ a `index.html`; la prima è `informatica/docker/troubleshooting.html`.
    Ctrl+F e con i motori di ricerca.
 2. Dentro il caso l'ordine è fisso: Sintomo, Causa, Diagnosi, Soluzione,
    Verifica, Varianti. I comandi vanno in `<pre><code>`.
-3. In testa alla pagina: comandi di raccolta informazioni, tabella di primo
-   soccorso e indice dei casi con anchor.
+3. In testa alla pagina: casella di ricerca, comandi di raccolta informazioni,
+   tabella di primo soccorso e indice dei casi con anchor. Il `<main>` porta
+   `data-cmd-search-scope`, la tabella di primo soccorso `data-cmd-table` e i
+   messaggi letterali stanno in `<code>`, così la ricerca li trova.
 4. Aggiungi la voce in `NAV` dopo **Comandi** e aggiorna la card della sezione
    in `informatica/index.html`.
 5. Le tabelle rapide e gli elenchi "Problemi comuni" delle pagine esistenti

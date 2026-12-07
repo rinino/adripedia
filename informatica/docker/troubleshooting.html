@@ -25,7 +25,7 @@
       <span class="topbar-title">Troubleshooting</span>
     </header>
 
-    <main id="main" class="page">
+    <main id="main" class="page" data-cmd-search-scope>
       <p class="eyebrow">Sezione &middot; Informatica</p>
       <h1>Troubleshooting Docker</h1>
       <p class="lead">
@@ -38,8 +38,31 @@
         <strong>Come leggere la pagina.</strong> Ogni caso ha la stessa forma:
         <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>, <em>Soluzione</em>,
         <em>Verifica</em> e, quando serve, <em>Varianti</em>. I comandi sono per
-        Linux salvo diversa indicazione. Cerca con Ctrl+F il messaggio che hai
-        davanti: i titoli dei casi sono i messaggi d&rsquo;errore.
+        Linux salvo diversa indicazione. Cerca con la casella qui sotto o con
+        Ctrl+F il messaggio che hai davanti: i titoli dei casi sono i messaggi
+        d&rsquo;errore.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: daemon, porta, disco, DNS, permessi&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
       </div>
 
       <h2 id="prima">Prima di cercare: tre comandi</h2>
@@ -60,26 +83,26 @@ docker context ls</code></pre>
       </p>
 
       <h2 id="soccorso">Primo soccorso</h2>
-      <div class="table-wrap">
+      <div class="table-wrap" data-cmd-table>
         <table>
           <thead>
             <tr><th>Sintomo</th><th>Prima mossa</th></tr>
           </thead>
           <tbody>
             <tr>
-              <td>Cannot connect to the Docker daemon</td>
+              <td><code>Cannot connect to the Docker daemon</code></td>
               <td><a href="#daemon">Avvia il servizio o correggi il contesto</a></td>
             </tr>
             <tr>
-              <td>permission denied su docker.sock</td>
+              <td><code>permission denied</code> su <code>docker.sock</code></td>
               <td><a href="#permessi-socket">Gruppo docker e nuova sessione</a></td>
             </tr>
             <tr>
-              <td>port is already allocated</td>
+              <td><code>port is already allocated</code></td>
               <td><a href="#porta-occupata">Trova chi occupa la porta</a></td>
             </tr>
             <tr>
-              <td>no space left on device</td>
+              <td><code>no space left on device</code></td>
               <td><a href="#disco-pieno">Misura spazio e cache</a></td>
             </tr>
             <tr>
@@ -87,27 +110,27 @@ docker context ls</code></pre>
               <td><a href="#container-esce">Leggi log e codice di uscita</a></td>
             </tr>
             <tr>
-              <td>exec format error</td>
+              <td><code>exec format error</code></td>
               <td><a href="#exec-format">Controlla l&rsquo;architettura</a></td>
             </tr>
             <tr>
-              <td>exec user process: no such file or directory</td>
+              <td><code>no such file or directory</code> sull&rsquo;entrypoint</td>
               <td><a href="#no-such-file">Controlla shebang e CRLF</a></td>
             </tr>
             <tr>
-              <td>Temporary failure resolving</td>
+              <td><code>Temporary failure resolving</code></td>
               <td><a href="#rete-dns">Prova IP e DNS separatamente</a></td>
             </tr>
             <tr>
-              <td>Permission denied su un volume</td>
+              <td><code>Permission denied</code> su un volume</td>
               <td><a href="#permessi-volume">Confronta gli UID</a></td>
             </tr>
             <tr>
-              <td>toomanyrequests, pull access denied</td>
+              <td><code>toomanyrequests</code>, <code>pull access denied</code></td>
               <td><a href="#pull">Login, nome e tag</a></td>
             </tr>
             <tr>
-              <td>image is being used by container</td>
+              <td><code>image is being used by container</code></td>
               <td><a href="#immagine-in-uso">Rimuovi il container, poi l&rsquo;immagine</a></td>
             </tr>
             <tr>
