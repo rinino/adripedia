@@ -568,6 +568,10 @@ Disable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRe
                   <td>WSL consuma troppa memoria</td>
                   <td>Limita <code>memory</code> in <code>.wslconfig</code>, poi <code>wsl --shutdown</code>. Controlla i processi con <code>wsl --list --running</code>.</td>
                 </tr>
+                <tr>
+                  <td>Un errore che non trovi qui</td>
+                  <td>La pagina <a href="troubleshooting.html">Troubleshooting WSL</a> copre dodici casi con diagnosi e verifica.</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -803,6 +807,7 @@ sudo apt autoremove -y</code></pre>
                 <tr><td>Hypervisor attivo</td><td><code>bcdedit /enum | findstr -i hypervisorlaunchtype</code></td></tr>
                 <tr><td>Funzionalit&agrave; WSL</td><td><code>Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux</code></td></tr>
                 <tr><td>Kernel e componenti</td><td><code>wsl --update</code>, poi <code>wsl --version</code></td></tr>
+                <tr><td>Errori pi&ugrave; frequenti</td><td><a href="troubleshooting.html">Troubleshooting WSL</a>, con sintomo, causa e verifica</td></tr>
               </tbody>
             </table>
           </div>

@@ -41,7 +41,8 @@ adripedia/
 │  │  ├─ vi-vim.html          # vi e Vim: modalità, operatori, registri, regex, macro, finestre, configurazione, plugin, recupero
 │  │  └─ troubleshooting.html # dodici errori frequenti: permessi, disco, systemd, SSH, apt, porte, log, OOM, orologio
 │  ├─ git/                    # sezione Git
-│  │  └─ index.html           # pagina unica a tab: panoramica, Windows, Linux, comandi, esempi e ricette
+│  │  ├─ index.html           # pagina unica a tab: panoramica, Windows, Linux, comandi, esempi e ricette
+│  │  └─ troubleshooting.html # dodici errori frequenti: push, conflitti, detached HEAD, credenziali, reflog
 │  ├─ docker/                 # sezione Docker
 │  │  ├─ index.html           # pagina unica a tab: panoramica, Windows, Linux, comandi, approfondimenti
 │  │  └─ troubleshooting.html # dodici errori frequenti: sintomo, causa, diagnosi, soluzione, verifica
@@ -60,7 +61,8 @@ adripedia/
 │  ├─ helm/                   # sezione Helm
 │  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, chart e template, sicurezza, troubleshooting
 │  └─ wsl/                    # sezione WSL
-│     └─ index.html           # pagina unica a tab: panoramica, Windows, comandi
+│     ├─ index.html           # pagina unica a tab: panoramica, Windows, comandi
+│     └─ troubleshooting.html # dodici errori frequenti: avvio, rete, /mnt/c, memoria, Docker Desktop, localhost
 ├─ opencode/                  # sezione OpenCode (dentro Informatica)
 │  ├─ index.html              # panoramica della sezione
 │  ├─ installazione/
@@ -123,13 +125,14 @@ Poi visita <http://localhost:8000>.
 ## Pagine a tab
 
 Le sezioni Git, Docker, Podman, Buildah, Kubernetes, Java su Kubernetes, k3s,
-k9s, Helm e WSL usano una pagina unica con tab riutilizzabili. k3s &egrave;
+k9s, Helm e WSL usano una pagina unica con tab riutilizzabili. k3s è
 completa con quattro tab, k9s con cinque, Helm con sei: panoramica,
 installazione, comandi, chart e template, sicurezza e troubleshooting. Podman e
 Buildah ne hanno cinque: panoramica, installazione, comandi, configurazione e
 approfondimenti. Java su Kubernetes segue lo stesso formato, con tab dedicati a
 panoramica, versioni della JVM, memoria e GC, manifest e Spring Boot, comandi e
-diagnostica. La sezione AI fa eccezione: è una pagina introduttiva discorsiva,
+diagnostica. Git e WSL aggiungono a fianco della pagina a tab una pagina
+Troubleshooting separata. La sezione AI fa eccezione: è una pagina introduttiva discorsiva,
 con indice interno e glossario cercabile, più sei approfondimenti senza tab
 (`modelli`, `prompt`, `skill`, `mcp`, `agenti`, `laboratorio`). Anche Linux è
 una sezione a pagine separate: la panoramica è discorsiva, le pagine tecniche
@@ -188,19 +191,21 @@ tabella di troubleshooting rimandano ai paragrafi collegati.
 ## Pagine Troubleshooting
 
 Le sezioni con molti errori ricorrenti hanno una pagina dedicata,
-`troubleshooting.html`, accanto a `index.html`. La prima è Docker:
-`informatica/docker/troubleshooting.html`.
+`troubleshooting.html`, accanto a `index.html`. La prima è stata Docker
+(`informatica/docker/troubleshooting.html`); la stessa struttura vale per Linux,
+Git e WSL.
 
 - Ogni caso è un `<h2>` con il messaggio d'errore nel titolo, così si trova con
   Ctrl+F e con i motori di ricerca.
 - Dentro il caso l'ordine è fisso: Sintomo, Causa, Diagnosi, Soluzione,
   Verifica, Varianti. I comandi vanno in `<pre><code>`.
-- In testa alla pagina: tre comandi di raccolta informazioni, la tabella di
+- In testa alla pagina: i comandi di raccolta informazioni, la tabella di
   primo soccorso e l'indice dei casi, con il blocco `.cmd-search` come nelle
   pagine Linux: il `<main>` porta `data-cmd-search-scope` e la tabella di primo
   soccorso `data-cmd-table`, con i messaggi letterali in `<code>`.
 - La pagina sta in `NAV` sotto la sezione, dopo **Comandi**, e nella card della
-  sezione in `informatica/index.html`.
+  sezione in `informatica/index.html`. Dove la sezione non ha un tab Comandi,
+  sta in fondo all'elenco delle pagine.
 - La tabella rapida e gli elenchi "Problemi comuni" delle pagine esistenti
   rimandano alla pagina completa, senza duplicarne il contenuto.
 

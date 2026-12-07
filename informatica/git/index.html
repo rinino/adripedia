@@ -319,6 +319,7 @@ winget uninstall --id Git.Git</code></pre>
             <li><code>git</code> non riconosciuto: il PATH non &egrave; aggiornato; riapri il terminale o reinstalla scegliendo l'opzione PATH corretta.</li>
             <li>File che risultano tutti modificati: controlla <code>core.autocrlf</code> e la configurazione dell'editor.</li>
             <li>Credenziali richieste ogni volta: verifica <code>git config --global credential.helper</code>.</li>
+            <li>Per gli altri errori, con sintomo, causa e verifica, c'&egrave; la pagina <a href="troubleshooting.html">Troubleshooting Git</a>.</li>
           </ul>
         </section>
 
@@ -853,6 +854,7 @@ git branch -d feature/nuova-funzione</code></pre>
                 <tr><td>Branch cancellato per errore</td><td><code>git reflog</code>, trova il commit e ricrea il branch con <code>git switch -c nome &lt;commit&gt;</code>.</td></tr>
                 <tr><td>HEAD staccata (detached)</td><td>Crea un branch con <code>git switch -c nuovo-branch</code> oppure torna a <code>git switch main</code>.</td></tr>
                 <tr><td>File ignorato per sbaglio</td><td><code>git check-ignore -v file</code> per capire quale regola lo esclude.</td></tr>
+                <tr><td>Un errore che non trovi qui</td><td>La pagina <a href="troubleshooting.html">Troubleshooting Git</a> copre dodici casi con diagnosi e verifica.</td></tr>
               </tbody>
             </table>
           </div>

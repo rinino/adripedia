@@ -92,7 +92,8 @@
                 { text: "Installazione Windows", href: "informatica/git/index.html#windows" },
                 { text: "Installazione Linux", href: "informatica/git/index.html#linux" },
                 { text: "Comandi", href: "informatica/git/index.html#comandi" },
-                { text: "Esempi", href: "informatica/git/index.html#esempi" }
+                { text: "Esempi", href: "informatica/git/index.html#esempi" },
+                { text: "Troubleshooting", href: "informatica/git/troubleshooting.html" }
               ]
             },
             {
@@ -181,7 +182,8 @@
               children: [
                 { text: "Panoramica", href: "informatica/wsl/index.html#panoramica" },
                 { text: "Installazione Windows", href: "informatica/wsl/index.html#windows" },
-                { text: "Comandi", href: "informatica/wsl/index.html#comandi" }
+                { text: "Comandi", href: "informatica/wsl/index.html#comandi" },
+                { text: "Troubleshooting", href: "informatica/wsl/troubleshooting.html" }
               ]
             }
           ]

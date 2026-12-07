@@ -82,7 +82,11 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/git/</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-07</lastmod>
+  </url>
+  <url>
+    <loc>https://adripedia.it/informatica/git/troubleshooting.html</loc>
+    <lastmod>2026-12-07</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/docker/</loc>
@@ -122,7 +126,11 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/wsl/</loc>
-    <lastmod>2026-11-05</lastmod>
+    <lastmod>2026-12-07</lastmod>
+  </url>
+  <url>
+    <loc>https://adripedia.it/informatica/wsl/troubleshooting.html</loc>
+    <lastmod>2026-12-07</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/opencode/</loc>

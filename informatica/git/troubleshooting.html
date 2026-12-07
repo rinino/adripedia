@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting Git: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting Git: dodici problemi frequenti, dal push rifiutato al conflitto di merge, da detached HEAD alle credenziali, con diagnosi e verifica.">
+  <link rel="canonical" href="https://adripedia.it/informatica/git/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/git/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Sezione &middot; Informatica</p>
+      <h1>Troubleshooting Git</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso, con il messaggio vero,
+        la causa, i comandi per confermarla e il modo per verificare di aver
+        risolto.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. I comandi che riscrivono la cronologia sono
+        segnalati: su un repository condiviso vanno concordati. Cerca con la
+        casella qui sotto o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: push, conflitto, detached, credenziali&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        Questi comandi dicono dove sei, cosa hai modificato, da dove arrivi e
+        dove stai spingendo. Sono la base di quasi ogni diagnosi.
+      </p>
+      <pre><code>git status -sb
+git log --oneline --graph -10
+git remote -v
+git config --list --show-origin</code></pre>
+      <p>
+        <code>git status -sb</code> mostra il branch e la distanza dal remoto;
+        <code>git config --list --show-origin</code> rivela se un&rsquo;impostazione
+        arriva dal sistema, dall&rsquo;utente o dal repository.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>not a git repository</code></td>
+              <td><a href="#non-repo">Controlla la directory e la presenza di .git</a></td>
+            </tr>
+            <tr>
+              <td><code>[rejected] ... (fetch first)</code></td>
+              <td><a href="#push-rifiutato">Fetch, poi rebase</a></td>
+            </tr>
+            <tr>
+              <td><code>CONFLICT (content)</code></td>
+              <td><a href="#conflitto">Risolvi i marcatori e completa il merge</a></td>
+            </tr>
+            <tr>
+              <td><code>detached HEAD</code></td>
+              <td><a href="#detached">Crea un branch o torna indietro</a></td>
+            </tr>
+            <tr>
+              <td><code>refusing to merge unrelated histories</code></td>
+              <td><a href="#unrelated">Verifica il remoto prima di forzare</a></td>
+            </tr>
+            <tr>
+              <td><code>Authentication failed</code></td>
+              <td><a href="#credenziali">Token, chiave o credential helper</a></td>
+            </tr>
+            <tr>
+              <td><code>local changes would be overwritten</code></td>
+              <td><a href="#modifiche-locali">Commit, stash o scarta</a></td>
+            </tr>
+            <tr>
+              <td>File troppo grande per il push</td>
+              <td><a href="#file-grande">Pulisci la cronologia o usa LFS</a></td>
+            </tr>
+            <tr>
+              <td><code>SSL certificate problem</code></td>
+              <td><a href="#ssl">Proxy, CA e orologio</a></td>
+            </tr>
+            <tr>
+              <td>Commit sul branch sbagliato</td>
+              <td><a href="#branch-sbagliato">Cherry-pick e reset locale</a></td>
+            </tr>
+            <tr>
+              <td>Branch o commit spariti</td>
+              <td><a href="#reflog">Cerca nel reflog</a></td>
+            </tr>
+            <tr>
+              <td><code>.gitignore</code> ignorato o CRLF</td>
+              <td><a href="#gitignore">File già tracciati e attributi</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#non-repo">1. fatal: not a git repository</a></li>
+        <li><a href="#push-rifiutato">2. Push rifiutato: fetch first o non-fast-forward</a></li>
+        <li><a href="#conflitto">3. Conflitto di merge o rebase</a></li>
+        <li><a href="#detached">4. Detached HEAD</a></li>
+        <li><a href="#unrelated">5. refusing to merge unrelated histories</a></li>
+        <li><a href="#credenziali">6. Authentication failed e chiavi SSH</a></li>
+        <li><a href="#modifiche-locali">7. Local changes would be overwritten</a></li>
+        <li><a href="#file-grande">8. File troppo grande</a></li>
+        <li><a href="#ssl">9. SSL certificate problem</a></li>
+        <li><a href="#branch-sbagliato">10. Commit sul branch sbagliato</a></li>
+        <li><a href="#reflog">11. Branch o commit spariti</a></li>
+        <li><a href="#gitignore">12. .gitignore e fine riga</a></li>
+      </ul>
+
+      <h2 id="non-repo">1. fatal: not a git repository</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>fatal: not a git repository (or any of the parent directories):
+        .git</code>. Ogni comando Git fallisce, anche <code>git status</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> La directory corrente non &egrave; dentro un
+        repository, oppure manca la cartella <code>.git</code>, oppure
+        <code>GIT_DIR</code> punta altrove. Un caso frequente: si &egrave;
+        dentro un submodule non inizializzato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>pwd
+ls -a
+git rev-parse --show-toplevel
+echo "$GIT_DIR"</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Spostati nella directory del progetto con <code>cd</code>, oppure usa
+          <code>git -C /percorso status</code>.
+        </li>
+        <li>
+          Se il progetto non &egrave; ancora un repository:
+          <code>git init</code> nella cartella giusta.
+        </li>
+        <li>
+          Se manca <code>.git</code> dopo un trasferimento, clona di nuovo:
+          <code>git clone URL</code>. Copiare i file senza <code>.git</code>
+          perde la cronologia.
+        </li>
+        <li>
+          Se sei in un submodule: <code>git submodule update --init --recursive</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git rev-parse --show-toplevel</code>
+        stampa la radice del repository.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un <code>git init</code> eseguito per errore
+        dentro una sottocartella crea un repository annidato: controlla con
+        <code>find .. -name .git -maxdepth 3</code> prima di eliminare nulla.
+      </p>
+
+      <h2 id="push-rifiutato">2. Push rifiutato: fetch first o non-fast-forward</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>! [rejected] main -&gt; main (fetch first)</code> oppure
+        <code>(non-fast-forward)</code>, con
+        <code>error: failed to push some refs</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il remoto ha commit che tu non hai: Git non
+        sovrascrive la cronologia altrui. Succede quando si lavora in due, o
+        quando si &egrave; fatto <code>commit --amend</code> su qualcosa
+        gi&agrave; pubblicato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git status -sb
+git fetch origin
+git log --oneline HEAD..@{u}
+git log --oneline @{u}..HEAD</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Integra i commit remoti con
+          <code>git pull --rebase origin main</code>, poi
+          <code>git push</code>.
+        </li>
+        <li>
+          Se il rebase crea conflitti, risolvili e continua con
+          <code>git rebase --continue</code>.
+        </li>
+        <li>
+          Se hai riscritto tu la cronologia e sei sicuro che nessuno l&rsquo;ha
+          usata, <code>git push --force-with-lease</code> &egrave; pi&ugrave;
+          sicuro di <code>--force</code>: rifiuta il push se il remoto &egrave;
+          cambiato nel frattempo.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git status -sb</code> non mostra
+        pi&ugrave; <code>ahead</code> n&eacute; <code>behind</code> e il push
+        termina senza errori.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se il rifiuto riguarda un tag, i tag non
+        vengono aggiornati con un push normale: serve
+        <code>git push --force origin tag</code>, da usare con cautela.
+      </p>
+
+      <h2 id="conflitto">3. Conflitto di merge o rebase</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>CONFLICT (content): Merge conflict in file</code>, poi
+        <code>Automatic merge failed; fix conflicts and then commit the
+        result</code>. Nei file compaiono i marcatori
+        <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>,
+        <code>=======</code> e <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Due rami hanno modificato le stesse righe, o uno
+        ha modificato ci&ograve; che l&rsquo;altro ha eliminato. Git non sceglie
+        al posto tuo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git status
+git diff --name-only --diff-filter=U</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Apri ogni file in conflitto e scegli il contenuto finale, eliminando i
+          marcatori. Non lasciare i marcatori nel file.
+        </li>
+        <li>
+          Segna il file come risolto: <code>git add file</code>.
+        </li>
+        <li>
+          Concludi: <code>git commit</code> per un merge,
+          <code>git rebase --continue</code> per un rebase.
+        </li>
+        <li>
+          Se vuoi ricominciare: <code>git merge --abort</code> oppure
+          <code>git rebase --abort</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git status</code> non elenca pi&ugrave;
+        file in conflitto e <code>git log --graph --oneline -5</code> mostra il
+        merge o il rebase completato.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Durante un rebase <code>--ours</code> e
+        <code>--theirs</code> hanno il significato invertito rispetto a un
+        merge: <em>ours</em> &egrave; il ramo su cui stai applicando i commit.
+        Usa <code>git checkout --ours file</code> solo sapendo quale lato stai
+        scegliendo.
+      </p>
+
+      <h2 id="detached">4. Detached HEAD</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>You are in 'detached HEAD' state</code> oppure
+        <code>HEAD detached at &lt;sha&gt;</code>; i nuovi commit non finiscono
+        su nessun branch.
+      </p>
+      <p>
+        <strong>Causa.</strong> Hai fatto <code>checkout</code> di un commit, di
+        un tag o di un remoto senza creare un branch. &Egrave; normale per
+        guardare una versione, ma i commit nuovi restano appesi.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git status
+git branch --show-current
+git log --oneline -3</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se vuoi tenere i commit fatti: <code>git switch -c nuovo-branch</code>.
+        </li>
+        <li>
+          Se vuoi solo tornare al branch di prima:
+          <code>git switch -</code>, oppure <code>git switch main</code>.
+        </li>
+        <li>
+          Se hai gi&agrave; lasciato la detached HEAD e vuoi recuperare i
+          commit: <code>git reflog</code> e poi
+          <code>git branch recupero &lt;sha&gt;</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git branch --show-current</code> stampa
+        un nome di branch e <code>git status</code> non parla pi&ugrave; di
+        detached HEAD.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Anche un rebase interrotto lascia un HEAD
+        staccato: in quel caso non creare branch, ma completa o annulla il
+        rebase con <code>--continue</code> o <code>--abort</code>.
+      </p>
+
+      <h2 id="unrelated">5. refusing to merge unrelated histories</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>fatal: refusing to merge unrelated histories</code> durante un
+        <code>pull</code> o un <code>merge</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> I due repository non hanno un commit in comune:
+        tipico quando hai creato un repository locale con <code>git init</code> e
+        poi vuoi unirlo a un remoto gi&agrave; popolato, o quando il remoto
+        &egrave; sbagliato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git remote -v
+git log --oneline --all --graph -10</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Verifica che il remoto sia davvero quello che vuoi unire: se &egrave;
+          sbagliato, correggi con <code>git remote set-url origin URL</code>.
+        </li>
+        <li>
+          Se vuoi unire davvero le due storie:
+          <code>git pull origin main --allow-unrelated-histories</code>.
+        </li>
+        <li>
+          Risolvi gli eventuali conflitti e concludi con <code>git commit</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git log --graph --oneline</code> mostra
+        un commit di merge con due genitori e il push funziona.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se il repository locale contiene solo file
+        appena creati, spesso &egrave; pi&ugrave; pulito clonare il remoto e
+        copiare i file dentro, invece di unire due storie nate separate.
+      </p>
+
+      <h2 id="credenziali">6. Authentication failed e chiavi SSH</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Authentication failed for 'https://...'</code>,
+        <code>Support for password authentication was removed</code>, oppure
+        <code>Permission denied (publickey)</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> GitHub e gli altri servizi non accettano pi&ugrave;
+        la password dell&rsquo;account su HTTPS: serve un token o una chiave SSH.
+        Il token pu&ograve; essere scaduto o senza gli scope giusti; la chiave
+        pu&ograve; non essere caricata.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git remote -v
+git config --get credential.helper
+ssh -T git@github.com</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Su HTTPS usa un personal access token come password, oppure
+          <code>gh auth login</code> se usi GitHub CLI.
+        </li>
+        <li>
+          Su SSH genera o carica la chiave:
+          <code>ssh-keygen -t ed25519 -C "email"</code>, aggiungi la pubblica
+          all&rsquo;account e verifica con
+          <code>ssh -T git@github.com</code>.
+        </li>
+        <li>
+          Passa il remoto a SSH se preferisci:
+          <code>git remote set-url origin git@github.com:utente/repo.git</code>.
+        </li>
+        <li>
+          Se il credential helper tiene credenziali vecchie, cancellale dal
+          gestore di Windows o con
+          <code>git credential reject</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git fetch</code> non chiede password e
+        <code>ssh -T git@github.com</code> risponde con un messaggio di
+        autenticazione riuscita.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un token con scope troppo stretti pu&ograve;
+        autenticare ma non permettere il push. Non salvare mai token in chiaro
+        nel repository o in un file tracciato.
+      </p>
+
+      <h2 id="modifiche-locali">7. Local changes would be overwritten</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>error: Your local changes to the following files would be
+        overwritten by merge</code> o <code>by checkout</code>, e
+        l&rsquo;operazione si ferma.
+      </p>
+      <p>
+        <strong>Causa.</strong> Hai modifiche non salvate nei file che
+        l&rsquo;operazione deve cambiare. Git non le butta via da solo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git status
+git stash list
+git diff --stat</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se le modifiche servono: <code>git add -A</code> e
+          <code>git commit</code>, poi riprova.
+        </li>
+        <li>
+          Se servono ma non ora: <code>git stash push -m "lavoro in corso"</code>,
+          esegui l&rsquo;operazione, poi <code>git stash pop</code>.
+        </li>
+        <li>
+          Se puoi buttarle: <code>git restore file</code> per l&rsquo;area di
+          lavoro, <code>git restore --staged file</code> per toglierle
+          dall&rsquo;indice.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git status --short</code> &egrave;
+        vuoto o mostra solo ci&ograve; che vuoi tenere, e il merge o checkout
+        completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>git checkout -- .</code> &egrave; un
+        comando distruttivo: cancella le modifiche non salvate senza chiedere.
+        Preferisci <code>git restore</code>, che dice esplicitamente cosa fa.
+      </p>
+
+      <h2 id="file-grande">8. File troppo grande</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>remote: error: File grande.zip is 123.00 MB; this exceeds the
+        file size limit of 100.00 MB</code>, oppure
+        <code>GH001: Large files detected</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un file oltre il limite &egrave; entrato nella
+        cronologia. Rimuoverlo con un nuovo commit non basta: il blob resta
+        negli oggetti e continua a pesare.
+      </p>
+      <p><strong>Diagnosi.</strong> Trova i file pi&ugrave; pesanti nella
+      cronologia:</p>
+      <pre><code>git rev-list --objects --all |
+  git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize) %(rest)' |
+  sort -k3 -n | tail -20</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Aggiungi il file a <code>.gitignore</code> e rimuovilo
+          dall&rsquo;indice: <code>git rm --cached file-grande.zip</code>.
+        </li>
+        <li>
+          Se il file &egrave; gi&agrave; nella cronologia, riscrivila con
+          <code>git filter-repo --path file-grande.zip --invert-paths</code>
+          (strumento esterno consigliato) o con BFG.
+        </li>
+        <li>
+          Per file grandi che devono restare versionati, usa Git LFS:
+          <code>git lfs track "*.psd"</code> prima di aggiungerli.
+        </li>
+        <li>
+          Dopo una riscrittura, forza il push solo se il repository &egrave;
+          tuo: <code>git push --force-with-lease</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git count-objects -vH</code> mostra una
+        dimensione ragionevole e il push completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> La riscrittura cambia gli hash: chi ha clonato
+        il repository deve riallinearsi. Se il file &egrave; solo in un commit
+        recente non ancora condiviso, un <code>rebase -i</code> pu&ograve;
+        bastare.
+      </p>
+
+      <h2 id="ssl">9. SSL certificate problem</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>fatal: unable to access 'https://...': SSL certificate
+        problem</code>, oppure <code>server certificate verification
+        failed</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un proxy aziendale che intercetta TLS, una CA
+        interna non installata, un orologio sbagliato o una configurazione
+        <code>http.proxy</code> errata.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git config --get http.proxy
+git config --get http.sslCAInfo
+curl -v https://github.com
+date</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se serve un proxy:
+          <code>git config --global http.proxy http://proxy:porta</code>.
+        </li>
+        <li>
+          Se la rete intercetta TLS, indica la CA aziendale:
+          <code>git config --global http.sslCAInfo /percorso/ca.pem</code>.
+        </li>
+        <li>
+          Se l&rsquo;orologio &egrave; sbagliato, correggilo prima: un
+          certificato valido sembra scaduto con la data errata.
+        </li>
+        <li>
+          Se il problema &egrave; solo su un host interno, valuta
+          <code>http.&lt;url&gt;.sslVerify=false</code> limitato a
+          quell&rsquo;URL, mai come impostazione globale permanente.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git ls-remote origin</code> elenca i
+        riferimenti del remoto senza errori.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su Windows il proxy pu&ograve; arrivare dalle
+        impostazioni di sistema; <code>git config --show-origin</code> dice da
+        quale file viene l&rsquo;impostazione.
+      </p>
+
+      <h2 id="branch-sbagliato">10. Commit sul branch sbagliato</h2>
+      <p>
+        <strong>Sintomo.</strong> Hai fatto uno o pi&ugrave; commit su
+        <code>main</code> invece che sul branch di lavoro, e non li hai ancora
+        pushati.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il branch attivo non era quello previsto. Se i
+        commit sono gi&agrave; stati pubblicati, la correzione richiede
+        coordinamento.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git status -sb
+git log --oneline -5
+git branch -vv</code></pre>
+      <p><strong>Soluzione.</strong> Se i commit non sono ancora pushati:</p>
+      <ol>
+        <li>
+          Crea il branch giusto dal punto attuale:
+          <code>git switch -c branch-giusto</code>.
+        </li>
+        <li>
+          Torna indietro sul branch sbagliato:
+          <code>git switch main</code>.
+        </li>
+        <li>
+          Rimuovi i commit locali:
+          <code>git reset --hard HEAD~1</code> (o <code>HEAD~N</code>).
+        </li>
+      </ol>
+      <p>
+        In alternativa, dal branch corretto:
+        <code>git cherry-pick &lt;sha&gt;</code>, poi reset sul branch
+        sbagliato.
+      </p>
+      <p>
+        <strong>Verifica.</strong> <code>git log --oneline -3</code> su ogni
+        branch mostra i commit nel posto giusto e
+        <code>git status -sb</code> &egrave; pulito.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se i commit sono gi&agrave; sul remoto, non
+        usare <code>reset --hard</code>: crea un commit di revert o concorda
+        con chi lavora sul repository. <code>git reset --hard</code> butta via
+        anche le modifiche non salvate.
+      </p>
+
+      <h2 id="reflog">11. Branch o commit spariti</h2>
+      <p>
+        <strong>Sintomo.</strong> Un branch non c&rsquo;&egrave; pi&ugrave;, un
+        commit &egrave; scomparso dopo un reset o un rebase, oppure
+        <code>git log</code> non mostra il lavoro di ieri.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un branch &egrave; solo un&rsquo;etichetta:
+        cancellarlo non elimina subito i commit, che restano raggiungibili dal
+        reflog per un periodo. Anche reset e rebase spostano i riferimenti senza
+        cancellare gli oggetti.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git reflog
+git fsck --lost-found
+git log --oneline --all --graph -20</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Trova l&rsquo;hash nel <code>reflog</code>: la riga riporta
+          l&rsquo;operazione che ha spostato HEAD.
+        </li>
+        <li>
+          Ricrea il branch: <code>git branch recupero &lt;sha&gt;</code>, poi
+          controlla con <code>git log recupero</code>.
+        </li>
+        <li>
+          Se il commit non &egrave; nel reflog, <code>git fsck --lost-found</code>
+          elenca gli oggetti non raggiungibili in
+          <code>.git/lost-found/</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il branch recuperato contiene i commit attesi
+        e <code>git status</code> &egrave; coerente.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Il reflog scade (90 giorni per i commit
+        raggiungibili, 30 per gli altri) e <code>git gc</code> pu&ograve;
+        eliminare ci&ograve; che non &egrave; pi&ugrave; referenziato. Recupera
+        subito, non dopo giorni.
+      </p>
+
+      <h2 id="gitignore">12. .gitignore e fine riga</h2>
+      <p>
+        <strong>Sintomo.</strong> Un file elencato in <code>.gitignore</code>
+        continua a comparire in <code>git status</code>; oppure Git segnala
+        <code>warning: LF will be replaced by CRLF</code> e i diff sono
+        rumorosi.
+      </p>
+      <p>
+        <strong>Causa.</strong> <code>.gitignore</code> vale solo per i file non
+        ancora tracciati: se il file &egrave; gi&agrave; nell&rsquo;indice, la
+        regola non lo toglie. Le fine riga dipendono da
+        <code>core.autocrlf</code> e da <code>.gitattributes</code>.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>git check-ignore -v file
+git ls-files --error-unmatch file
+git config --get core.autocrlf</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Togli il file dall&rsquo;indice senza cancellarlo:
+          <code>git rm --cached file</code>, poi commit.
+        </li>
+        <li>
+          Per applicare le regole a tutto:
+          <code>git rm -r --cached .</code>, <code>git add .</code>,
+          <code>git commit</code>. Controlla prima <code>.gitignore</code>.
+        </li>
+        <li>
+          Per le fine riga, aggiungi un <code>.gitattributes</code> con
+          <code>* text=auto</code> e, per gli script,
+          <code>*.sh text eol=lf</code>.
+        </li>
+        <li>
+          Riallinea i file gi&agrave; tracciati:
+          <code>git add --renormalize .</code> e commit.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>git status</code> non mostra
+        pi&ugrave; il file ignorato; <code>git check-ignore -v file</code>
+        indica la regola che lo esclude.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un <code>.gitignore</code> nella
+        sottocartella vale solo per quella cartella. Le regole globali stanno in
+        <code>core.excludesFile</code>; quelle locali in
+        <code>.git/info/exclude</code>.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata a dicembre 2026 sulla documentazione
+        ufficiale di Git e sulle convenzioni di GitHub. I comandi sono
+        verificati nella loro forma, ma messaggi e comportamenti possono
+        cambiare tra versioni: controlla la tua con
+        <code>git --version</code> e prova in un repository di test prima di
+        riscrivere la cronologia.
+      </p>
+      <ul>
+        <li><a href="https://git-scm.com/doc" target="_blank" rel="noopener">Git &mdash; documentazione</a></li>
+        <li><a href="https://git-scm.com/book/it/v2" target="_blank" rel="noopener">Pro Git &mdash; edizione italiana</a></li>
+        <li><a href="https://docs.github.com/en/authentication" target="_blank" rel="noopener">GitHub &mdash; Authentication</a></li>
+        <li><a href="https://docs.github.com/en/repositories/working-with-files/managing-large-files" target="_blank" rel="noopener">GitHub &mdash; Large files</a></li>
+        <li><a href="https://git-scm.com/docs/git-reflog" target="_blank" rel="noopener">Git &mdash; git-reflog</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani vedi
+        <a href="index.html#comandi">Git &mdash; Comandi</a>; per i casi
+        avanzati, <a href="index.html#ricette">Ricette per i casi
+        complicati</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione Git</span>
+        <span class="footer-right">
+          <span>Troubleshooting &middot; aggiornata il 7 dicembre 2026</span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>

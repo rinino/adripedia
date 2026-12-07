@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting WSL: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting WSL: dodici problemi frequenti, dagli errori 0x80370102 e 0x8007019e alla rete, ai permessi di /mnt/c, alla memoria e a Docker Desktop.">
+  <link rel="canonical" href="https://adripedia.it/informatica/wsl/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/wsl/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; WSL</p>
+      <h1>Troubleshooting WSL</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso, con il messaggio vero,
+        la causa, i comandi per confermarla e il modo per verificare di aver
+        risolto.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. I comandi PowerShell girano su Windows, quelli con
+        <code>$</code> o <code>sudo</code> dentro la distribuzione Linux. Cerca
+        con la casella qui sotto o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: 0x80370102, rete, /mnt/c, memoria, Docker&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        Questi comandi dicono che versione di WSL &egrave; installata, quali
+        distribuzioni esistono e come sono configurate. Sono la base di quasi
+        ogni diagnosi.
+      </p>
+      <pre><code>wsl --version
+wsl --status
+wsl --list --verbose
+Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux</code></pre>
+      <p>
+        <code>wsl --status</code> riporta la versione predefinita, il kernel e
+        la modalit&agrave; di rete; <code>wsl --list --verbose</code> mostra
+        stato e versione di ogni distribuzione.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>wsl --install</code> stampa l&rsquo;help</td>
+              <td><a href="#install-help">WSL &egrave; gi&agrave; presente: installa la distro</a></td>
+            </tr>
+            <tr>
+              <td><code>0x80370102</code></td>
+              <td><a href="#vm-non-parte">Virtualizzazione e Virtual Machine Platform</a></td>
+            </tr>
+            <tr>
+              <td><code>0x8007019e</code></td>
+              <td><a href="#componente-mancante">Abilita la funzionalit&agrave; WSL</a></td>
+            </tr>
+            <tr>
+              <td><code>0x800701bc</code></td>
+              <td><a href="#kernel">Aggiorna il kernel di WSL 2</a></td>
+            </tr>
+            <tr>
+              <td><code>Temporary failure resolving</code></td>
+              <td><a href="#rete">Controlla route, DNS e VPN</a></td>
+            </tr>
+            <tr>
+              <td>File su <code>/mnt/c</code> lentissimi</td>
+              <td><a href="#lento-mnt">Sposta il progetto nel file system Linux</a></td>
+            </tr>
+            <tr>
+              <td><code>vmmem</code> o <code>vmmemWSL</code> occupa la RAM</td>
+              <td><a href="#memoria">Limita la memoria in <code>.wslconfig</code></a></td>
+            </tr>
+            <tr>
+              <td><code>chmod</code> non cambia i permessi</td>
+              <td><a href="#permessi">Attiva <code>metadata</code> nell&rsquo;automount</a></td>
+            </tr>
+            <tr>
+              <td><code>docker: command not found</code></td>
+              <td><a href="#docker">Integrazione di Docker Desktop per la distro</a></td>
+            </tr>
+            <tr>
+              <td>Ora sbagliata e certificati rifiutati</td>
+              <td><a href="#orario">Riavvia la VM e sincronizza Windows</a></td>
+            </tr>
+            <tr>
+              <td><code>wsl --export</code> o <code>--import</code> fallisce</td>
+              <td><a href="#export">File, percorso e spazio su disco</a></td>
+            </tr>
+            <tr>
+              <td><code>localhost</code> non raggiunge il servizio</td>
+              <td><a href="#localhost">Interfaccia di ascolto e inoltro delle porte</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#install-help">1. wsl --install mostra l&rsquo;help</a></li>
+        <li><a href="#vm-non-parte">2. 0x80370102: la macchina virtuale non parte</a></li>
+        <li><a href="#componente-mancante">3. 0x8007019e: componente WSL non abilitato</a></li>
+        <li><a href="#kernel">4. 0x800701bc: kernel di WSL 2 da aggiornare</a></li>
+        <li><a href="#rete">5. Nessuna rete o DNS che non risolve</a></li>
+        <li><a href="#lento-mnt">6. Accesso lento a /mnt/c</a></li>
+        <li><a href="#memoria">7. vmmem consuma tutta la memoria</a></li>
+        <li><a href="#permessi">8. chmod su /mnt/c non ha effetto</a></li>
+        <li><a href="#docker">9. Docker Desktop non funziona dentro WSL</a></li>
+        <li><a href="#orario">10. Ora sbagliata e certificati</a></li>
+        <li><a href="#export">11. wsl --export o --import fallisce</a></li>
+        <li><a href="#localhost">12. localhost non raggiunge il servizio</a></li>
+      </ul>
+
+      <h2 id="install-help">1. wsl --install mostra l&rsquo;help</h2>
+      <p>
+        <strong>Sintomo.</strong> Lanci <code>wsl --install</code> e invece di
+        installare qualcosa compare il testo di aiuto dei comandi
+        <code>wsl</code>. Nessuna distribuzione viene scaricata.
+      </p>
+      <p>
+        <strong>Causa.</strong> Su Windows 11 e sulle build recenti di Windows
+        10 il comando esiste ed &egrave; gi&agrave; stato usato: WSL &egrave;
+        installato e il comando non ha pi&ugrave; nulla da fare, quindi mostra
+        le opzioni. Su build molto vecchie <code>--install</code> non esiste e
+        il comando ricade sull&rsquo;help.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>wsl --version
+wsl --status
+wsl --list --online</code></pre>
+      <p>
+        Se <code>wsl --version</code> risponde con un numero di versione, WSL
+        c&rsquo;&egrave;. Se <code>wsl --list --online</code> elenca le
+        distribuzioni, puoi installarne una per nome.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Installa la distribuzione che ti serve:
+          <code>wsl --install -d Ubuntu</code>, oppure scegli un nome
+          dall&rsquo;elenco di <code>wsl --list --online</code>.
+        </li>
+        <li>
+          Se <code>wsl --version</code> non esiste come opzione, aggiorna WSL
+          dal Microsoft Store o con il pacchetto MSI, poi riprova.
+        </li>
+        <li>
+          Se il comando non compare affatto, il sistema &egrave; troppo
+          vecchio: aggiorna Windows o usa l&rsquo;installazione manuale delle
+          funzionalit&agrave;.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>wsl --list --verbose</code> mostra la
+        nuova distribuzione in stato <code>Stopped</code>, e
+        <code>wsl -d Nome</code> apre la shell.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se il download resta fermo a
+        <code>0.0%</code>, prova
+        <code>wsl --install --web-download -d Ubuntu</code>, che evita il
+        Microsoft Store. Su ARM64 usa PowerShell Core o il prompt dei comandi,
+        non la console PowerShell inclusa in Windows.
+      </p>
+
+      <h2 id="vm-non-parte">2. 0x80370102: la macchina virtuale non parte</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>WslRegisterDistribution failed with error: 0x80370102</code>,
+        spesso con <em>The virtual machine could not be started because a
+        required feature is not installed</em>. La distribuzione non si avvia.
+      </p>
+      <p>
+        <strong>Causa.</strong> La virtualizzazione hardware &egrave; spenta
+        nel firmware, oppure manca la funzionalit&agrave; <em>Virtual Machine
+        Platform</em>. Succede anche dentro una macchina virtuale senza
+        virtualizzazione annidata, o quando un altro hypervisor occupa
+        l&rsquo;estensione.
+      </p>
+      <p><strong>Diagnosi.</strong> In PowerShell da amministratore:</p>
+      <pre><code>systeminfo | Select-String "Virtualization"
+Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
+bcdedit /enum | findstr -i hypervisorlaunchtype</code></pre>
+      <p>
+        In <code>systeminfo</code> cerca <em>Virtualization Enabled In
+        Firmware: Yes</em> e <em>Hyper-V Requirements</em>. Nel Task Manager,
+        scheda Prestazioni &rarr; CPU, la voce <em>Virtualizzazione</em> deve
+        essere attiva.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Attiva <em>Intel VT-x</em> o <em>AMD SVM</em> nel BIOS/UEFI. Il nome
+          cambia da produttore a produttore.
+        </li>
+        <li>
+          Abilita le funzionalit&agrave; da PowerShell amministratore:
+          <code>dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart</code>
+          e, se serve,
+          <code>dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart</code>.
+        </li>
+        <li>
+          Riavvia il computer: senza riavvio la funzionalit&agrave; resta
+          inattiva.
+        </li>
+        <li>
+          Se sei dentro una VM, abilita la virtualizzazione annidata
+          nell&rsquo;hypervisor che ospita la macchina.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>wsl --status</code> non segnala errori
+        e <code>wsl -d Ubuntu</code> arriva al prompt.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se <code>bcdedit</code> mostra
+        <code>hypervisorlaunchtype Off</code>, WSL 2 non pu&ograve; usare
+        l&rsquo;hypervisor: riattivalo con
+        <code>bcdedit /set hypervisorlaunchtype auto</code> e riavvia. Alcuni
+        antivirus e hypervisor di terze parti vanno disattivati durante la
+        prova.
+      </p>
+
+      <h2 id="componente-mancante">3. 0x8007019e: componente WSL non abilitato</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>WslRegisterDistribution failed with error: 0x8007019e</code>,
+        con <em>The Windows Subsystem for Linux optional component is not
+        enabled</em>.
+      </p>
+      <p>
+        <strong>Causa.</strong> La funzionalit&agrave;
+        <em>Windows Subsystem for Linux</em> non &egrave; attiva. Pu&ograve;
+        essere stata disattivata da un aggiornamento, da un ripristino o da
+        uno strumento di ottimizzazione.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux
+Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform</code></pre>
+      <p>
+        Lo stato deve essere <code>Enabled</code> per entrambe. Se una delle
+        due &egrave; <code>Disabled</code>, il messaggio &egrave; coerente.
+      </p>
+      <p><strong>Soluzione.</strong> In PowerShell da amministratore:</p>
+      <pre><code>dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart</code></pre>
+      <p>
+        Poi riavvia il computer e aggiorna il kernel con
+        <code>wsl --update</code>.
+      </p>
+      <p>
+        <strong>Verifica.</strong> Entrambe le funzionalit&agrave; risultano
+        <code>Enabled</code> e <code>wsl --list --verbose</code> parte senza
+        errori.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se la funzionalit&agrave; non si attiva,
+        controlla i criteri di gruppo o la gestione centralizzata
+        dell&rsquo;azienda: su un computer amministrato l&rsquo;utente da solo
+        non pu&ograve; abilitarla.
+      </p>
+
+      <h2 id="kernel">4. 0x800701bc: kernel di WSL 2 da aggiornare</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>WslRegisterDistribution failed with error: 0x800701bc</code>, con
+        <em>WSL 2 requires an update to its kernel component</em>. La
+        distribuzione non parte, anche se &egrave; installata.
+      </p>
+      <p>
+        <strong>Causa.</strong> Manca o &egrave; troppo vecchio il pacchetto
+        del kernel Linux usato da WSL 2. Succede dopo un aggiornamento di
+        Windows, su un&rsquo;installazione manuale o quando il download del
+        kernel &egrave; stato bloccato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>wsl --version
+wsl --status
+wsl --update --web-download</code></pre>
+      <p>
+        <code>wsl --version</code> mostra la versione del kernel: se il comando
+        non esiste, stai usando il vecchio WSL incluso in Windows.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Aggiorna WSL e il kernel: <code>wsl --update</code>, oppure
+          <code>wsl --update --web-download</code> se il Microsoft Store
+          &egrave; bloccato.
+        </li>
+        <li>
+          Se il comando non esiste, scarica e installa il pacchetto MSI del
+          kernel dalla pagina Microsoft indicata dal messaggio
+          (<code>aka.ms/wsl2kernel</code>).
+        </li>
+        <li>
+          Riavvia il computer se l&rsquo;aggiornamento lo richiede.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>wsl --version</code> stampa una
+        versione del kernel e <code>wsl -d Ubuntu -- uname -r</code> risponde.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se l&rsquo;aggiornamento fallisce per la
+        rete, controlla proxy e Store, oppure usa
+        <code>wsl --update --web-download</code>. Dopo un ripristino di
+        Windows il kernel pu&ograve; essere scomparso del tutto: reinstalla il
+        MSI.
+      </p>
+
+      <h2 id="rete">5. Nessuna rete o DNS che non risolve</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>ping 1.1.1.1</code> funziona ma
+        <code>ping archive.ubuntu.com</code> no; <code>apt update</code>
+        termina con <code>Temporary failure resolving</code>; oppure nessuna
+        connessione finch&eacute; non si spegne la VPN.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il file <code>/etc/resolv.conf</code> generato
+        da WSL contiene un resolver non raggiungibile, la VPN intercetta il
+        traffico o esclude la rete virtuale, oppure la modalit&agrave; NAT non
+        convive con la configurazione aziendale.
+      </p>
+      <p><strong>Diagnosi.</strong> Dentro la distribuzione:</p>
+      <pre><code>ip route
+cat /etc/resolv.conf
+getent hosts archive.ubuntu.com
+curl -v https://archive.ubuntu.com</code></pre>
+      <p>Su Windows, per confronto:</p>
+      <pre><code>Resolve-DnsName archive.ubuntu.com
+ipconfig /all</code></pre>
+      <p>
+        Se <code>getent</code> fallisce ma l&rsquo;IP diretto risponde, il
+        problema &egrave; solo DNS. Se nessuno dei due risponde, &egrave; la
+        rete o il firewall.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riavvia la VM: <code>wsl --shutdown</code>, poi riapri la
+          distribuzione. WSL rigenera rete e <code>resolv.conf</code>.
+        </li>
+        <li>
+          Se il DNS &egrave; ancora sbagliato, disattiva la generazione
+          automatica in <code>/etc/wsl.conf</code>:
+          <code>[network]</code> e <code>generateResolvConf=false</code>, poi
+          scrivi un <code>nameserver</code> valido in
+          <code>/etc/resolv.conf</code> e riavvia con
+          <code>wsl --shutdown</code>.
+        </li>
+        <li>
+          Con una VPN, abilita il passaggio del traffico verso la rete locale o
+          configura lo split tunneling per la subnet di WSL.
+        </li>
+        <li>
+          Nelle versioni recenti pu&ograve; convenire la modalit&agrave; di
+          rete rispecchiata: <code>[wsl2]</code> e
+          <code>networkingMode=mirrored</code> in <code>.wslconfig</code>,
+          poi <code>wsl --shutdown</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>getent hosts archive.ubuntu.com</code>
+        restituisce un indirizzo e <code>sudo apt update</code> scarica gli
+        indici.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un firewall aziendale pu&ograve; bloccare la
+        rete virtuale di WSL per nome. In quel caso la soluzione &egrave; una
+        regola del firewall o la modalit&agrave; rispecchiata, non cambiare
+        <code>resolv.conf</code> a ogni avvio.
+      </p>
+
+      <h2 id="lento-mnt">6. Accesso lento a /mnt/c</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>git status</code>, <code>npm
+        install</code> o una build impiegano minuti se il progetto sta sotto
+        <code>/mnt/c/Users/...</code>; gli stessi comandi nella home Linux sono
+        rapidi.
+      </p>
+      <p>
+        <strong>Causa.</strong> <code>/mnt/c</code> &egrave; un file system
+        condiviso tra Windows e la VM Linux: ogni operazione attraversa il
+        confine e paga un costo per file. Con migliaia di file piccoli, come
+        <code>node_modules</code> o <code>.git</code>, il divario diventa
+        enorme.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>mount | grep /mnt/c
+df -h /mnt/c
+time git status</code></pre>
+      <p>
+        Confronta lo stesso comando su una copia nella home Linux: se il tempo
+        cambia di un ordine di grandezza, la causa &egrave; il mount condiviso.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Tieni i progetti nel file system Linux, per esempio
+          <code>~/progetti</code>, e apri i file da Windows con
+          <code>\\wsl.localhost\Ubuntu\home\nome\progetti</code>.
+        </li>
+        <li>
+          Se il progetto deve restare su Windows, usa Git e gli strumenti di
+          build da Windows, non da WSL: mescolare i due lati &egrave; la
+          combinazione pi&ugrave; lenta.
+        </li>
+        <li>
+          Per un trasferimento unico, copia con
+          <code>cp -a /mnt/c/... ~/progetti/</code> invece di lavorare sul
+          mount.
+        </li>
+        <li>
+          Evita collegamenti simbolici che attraversano i due file system: alcuni
+          strumenti li seguono e moltiplicano gli accessi.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>time git status</code> sul percorso
+        Linux torna a tempi nell&rsquo;ordine dei millisecondi.
+      </p>
+      <p>
+        <strong>Varianti.</strong> La lentezza non &egrave; un guasto: &egrave;
+        il prezzo del ponte tra i due sistemi. Su WSL 1 <code>/mnt/c</code>
+        era pi&ugrave; veloce ma mancavano le funzionalit&agrave; del kernel:
+        il confronto tra le due versioni non &egrave; una soluzione.
+      </p>
+
+      <h2 id="memoria">7. vmmem consuma tutta la memoria</h2>
+      <p>
+        <strong>Sintomo.</strong> Nel Task Manager il processo
+        <code>vmmem</code> o <code>vmmemWSL</code> occupa diversi gigabyte e
+        Windows rallenta; chiudere i programmi nella distribuzione non libera la
+        memoria.
+      </p>
+      <p>
+        <strong>Causa.</strong> La VM di WSL 2 usa la memoria anche come cache
+        del file system e non la restituisce subito a Windows. Un progetto
+        grande, un database o una build possono portarla al limite assegnato.
+      </p>
+      <p><strong>Diagnosi.</strong> Dentro la distribuzione:</p>
+      <pre><code>free -h
+ps aux --sort=-%mem | head</code></pre>
+      <p>Su Windows:</p>
+      <pre><code>Get-Process vmmem* | Select-Object Name, WorkingSet64
+wsl --list --running</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Crea o modifica <code>%UserProfile%\.wslconfig</code> con un limite
+          esplicito:
+          <code>[wsl2]</code>, <code>memory=8GB</code>,
+          <code>processors=4</code>, <code>swap=2GB</code>.
+        </li>
+        <li>
+          Applica la configurazione con <code>wsl --shutdown</code>: senza
+          questo passaggio il file non viene riletto.
+        </li>
+        <li>
+          Nelle versioni recenti, valuta
+          <code>autoMemoryReclaim=gradual</code> nella sezione
+          <code>[experimental]</code>, che restituisce la cache in modo
+          graduale.
+        </li>
+        <li>
+          Riduci i servizi dentro la distribuzione: database, server di sviluppo
+          e container consumano memoria anche quando non li usi.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Dopo <code>wsl --shutdown</code> e un nuovo
+        avvio, <code>free -h</code> mostra il totale impostato e il consumo di
+        <code>vmmem</code> resta sotto quel valore.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su Windows 10 la pagina del file di swap di
+        WSL pu&ograve; crescere su disco: limita anche <code>swap</code> e
+        controlla <code>%UserProfile%\AppData\Local\Temp</code>. Non impostare
+        <code>memory</code> oltre la RAM fisica disponibile.
+      </p>
+
+      <h2 id="permessi">8. chmod su /mnt/c non ha effetto</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>chmod 600 chiave</code> su un file in
+        <code>/mnt/c</code> non cambia nulla, <code>ls -l</code> mostra
+        <code>777</code> per tutto, Git vede file modificati che non hai
+        toccato, SSH rifiuta una chiave &laquo;troppo aperta&raquo;.
+      </p>
+      <p>
+        <strong>Causa.</strong> I file Windows non hanno i permessi POSIX.
+        Senza l&rsquo;opzione <code>metadata</code>, il mount DrvFs mostra
+        permessi fittizi e ignora <code>chmod</code>.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>mount | grep drvfs
+stat -c '%a %U %G' /mnt/c/Users/nome/file
+getfacl /mnt/c/Users/nome/file 2&gt;/dev/null</code></pre>
+      <p>
+        Se <code>mount</code> non elenca <code>metadata</code>, i permessi non
+        sono reali.
+      </p>
+      <p><strong>Soluzione.</strong> Aggiungi in <code>/etc/wsl.conf</code>:</p>
+      <pre><code>[automount]
+options = "metadata,umask=22,fmask=11"</code></pre>
+      <p>
+        Poi <code>wsl --shutdown</code> e riapri la distribuzione. Le chiavi SSH
+        e i file sensibili &egrave; meglio tenerli nella home Linux, con
+        <code>chmod 600</code>.
+      </p>
+      <p>
+        <strong>Verifica.</strong> <code>stat -c '%a' file</code> mostra il modo
+        impostato e <code>ssh</code> accetta la chiave.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>777</code> su <code>/mnt/c</code> senza
+        <code>metadata</code> &egrave; il comportamento atteso, non un errore.
+        Se Git segnala file modificati per le fine riga, la causa &egrave;
+        <code>core.autocrlf</code> e <code>.gitattributes</code>, non i
+        permessi.
+      </p>
+
+      <h2 id="docker">9. Docker Desktop non funziona dentro WSL</h2>
+      <p>
+        <strong>Sintomo.</strong> Dentro la distribuzione
+        <code>docker</code> non esiste, oppure risponde
+        <code>Cannot connect to the Docker daemon</code> o
+        <code>permission denied</code> su <code>/var/run/docker.sock</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;integrazione WSL di Docker Desktop non
+        &egrave; attiva per quella distribuzione, la distribuzione &egrave;
+        stata installata dopo Docker Desktop, l&rsquo;utente non &egrave; nel
+        gruppo <code>docker</code>, oppure Docker Desktop non &egrave; avviato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>docker version
+docker context ls
+ls -l /var/run/docker.sock
+id</code></pre>
+      <p>
+        In PowerShell: <code>wsl --list --verbose</code> e
+        <code>Get-Process "Docker Desktop"</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Apri Docker Desktop &rarr; Settings &rarr; Resources &rarr; WSL
+          Integration e attiva la distribuzione, poi <em>Apply &amp;
+          restart</em>.
+        </li>
+        <li>
+          Verifica che Docker Desktop sia in esecuzione prima di aprire la
+          shell Linux: l&rsquo;integrazione passa dal suo motore.
+        </li>
+        <li>
+          Se il socket esiste ma manca il permesso, aggiungi l&rsquo;utente al
+          gruppo: <code>sudo usermod -aG docker "$USER"</code>, poi esci e
+          rientra nella distribuzione.
+        </li>
+        <li>
+          Se hai installato Docker Engine dentro la distribuzione, scegli un
+          solo motore: due demoni e due contesti diversi confondono i comandi.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>docker run --rm hello-world</code>
+        completa e <code>docker context ls</code> indica il contesto
+        <code>desktop-linux</code> attivo.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se l&rsquo;integrazione non compare
+        nell&rsquo;elenco, aggiorna Docker Desktop e WSL. Su distribuzioni
+        copiate o importate, l&rsquo;integrazione va riattivata a mano.
+      </p>
+
+      <h2 id="orario">10. Ora sbagliata e certificati</h2>
+      <p>
+        <strong>Sintomo.</strong> Dopo la sospensione del computer l&rsquo;ora
+        dentro WSL &egrave; indietro o avanti; <code>apt</code> segnala
+        <code>Release file ... is not valid yet</code>, <code>curl</code>
+        rifiuta un certificato con <code>certificate is not yet valid</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> La VM non risincronizza l&rsquo;orologio dopo
+        una sospensione o un cambio di fuso. La validit&agrave; dei certificati
+        dipende dall&rsquo;ora esatta, quindi il sintomo sembra un problema di
+        rete.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>date -u
+timedatectl
+cat /etc/resolv.conf</code></pre>
+      <p>Su Windows: <code>Get-Date -AsUTC</code> e <code>w32tm /query /status</code>.</p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riavvia la VM: <code>wsl --shutdown</code> e riapri la distribuzione.
+          All&rsquo;avvio WSL sincronizza l&rsquo;orologio con l&rsquo;host.
+        </li>
+        <li>
+          Correggi prima Windows:
+          <code>w32tm /resync</code> da PowerShell amministratore, e verifica
+          che il servizio <code>w32time</code> sia attivo.
+        </li>
+        <li>
+          Dentro la distribuzione, se serve,
+          <code>sudo hwclock -s</code> legge l&rsquo;orologio
+          dell&rsquo;host. Non &egrave; una correzione permanente: la VM non ha
+          un RTC proprio.
+        </li>
+        <li>
+          Controlla il fuso con <code>timedatectl set-timezone Europe/Rome</code>
+          e attiva la sincronizzazione con
+          <code>timedatectl set-ntp true</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>date -u</code> coincide con l&rsquo;ora
+        UTC di Windows e <code>sudo apt update</code> non parla pi&ugrave; di
+        date non valide.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un certificato davvero scaduto non si
+        risolve con l&rsquo;orologio: controlla con
+        <code>openssl x509 -enddate -noout -in cert.pem</code>. Dopo una
+        migrazione della VM su un altro host, un riavvio &egrave; comunque
+        necessario.
+      </p>
+
+      <h2 id="export">11. wsl --export o --import fallisce</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>wsl --export Ubuntu backup.tar</code>
+        si interrompe con <em>The process cannot access the file because it is
+        being used by another process</em>, oppure <code>wsl --import</code>
+        restituisce <code>0x80070057</code> o
+        <code>ERROR_FILE_INVALID</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> La distribuzione &egrave; in esecuzione, il
+        file di destinazione esiste gi&agrave; o &egrave; su un percorso non
+        supportato, la cartella di importazione non esiste, oppure il disco
+        &egrave; pieno a met&agrave; esportazione.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>wsl --list --verbose
+Test-Path D:\backup\ubuntu.tar
+Get-PSDrive C, D</code></pre>
+      <p>
+        Controlla anche che il percorso non sia una condivisione di rete e che
+        ci sia spazio per una copia completa della distribuzione.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Ferma la VM prima di esportare: <code>wsl --shutdown</code>, oppure
+          <code>wsl --terminate Ubuntu</code> per la sola distribuzione.
+        </li>
+        <li>
+          Esporta su un disco locale NTFS con un nome nuovo:
+          <code>wsl --export Ubuntu D:\backup\ubuntu-2026.tar</code>.
+        </li>
+        <li>
+          Per importare, crea prima la cartella di destinazione:
+          <code>mkdir D:\wsl\ubuntu</code>, poi
+          <code>wsl --import Ubuntu D:\wsl\ubuntu D:\backup\ubuntu-2026.tar</code>.
+        </li>
+        <li>
+          Se il file &egrave; enorme, valuta l&rsquo;esportazione in formato VHD
+          con <code>--vhd</code>, che evita la compressione tar.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>wsl --list --verbose</code> mostra la
+        distribuzione importata e <code>wsl -d Ubuntu -- ls /</code> risponde.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un export interrotto lascia un tar
+        incompleto: cancellalo e riprova, non importarlo. Dopo
+        l&rsquo;importazione l&rsquo;utente predefinito torna
+        <code>root</code>: impostalo in <code>/etc/wsl.conf</code> con
+        <code>[user]</code> e <code>default=nome</code>.
+      </p>
+
+      <h2 id="localhost">12. localhost non raggiunge il servizio</h2>
+      <p>
+        <strong>Sintomo.</strong> Un server avviato dentro WSL risponde su
+        <code>localhost:3000</code> dal browser di Windows ma non da un altro
+        computer, oppure non risponde nemmeno da Windows e restituisce
+        <code>Connection refused</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Con la rete NAT, l&rsquo;inoltro di
+        <code>localhost</code> funziona solo da Windows verso WSL, non dalla
+        rete locale. Il servizio pu&ograve; inoltre ascoltare solo su
+        <code>127.0.0.1</code> o su IPv6. La modalit&agrave; di rete
+        rispecchiata cambia le regole.
+      </p>
+      <p><strong>Diagnosi.</strong> Dentro la distribuzione:</p>
+      <pre><code>ss -ltnp
+wsl hostname -I
+curl -v http://localhost:3000</code></pre>
+      <p>Da Windows:</p>
+      <pre><code>curl.exe -v http://localhost:3000
+netstat -ano | findstr :3000</code></pre>
+      <p>
+        Se <code>ss</code> mostra <code>127.0.0.1:3000</code>, il servizio non
+        accetta connessioni dall&rsquo;esterno della VM.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Fai ascoltare il servizio su <code>0.0.0.0</code>, non solo su
+          <code>127.0.0.1</code>: dipende dal framework, per esempio
+          <code>--host 0.0.0.0</code>.
+        </li>
+        <li>
+          Per l&rsquo;accesso dalla rete locale, aggiungi una regola di
+          portproxy: <code>netsh interface portproxy add v4tov4 listenport=3000 connectaddress=IP_DI_WSL connectport=3000</code>,
+          e apri la porta nel firewall di Windows.
+        </li>
+        <li>
+          In alternativa, usa la modalit&agrave; rispecchiata:
+          <code>[wsl2]</code> e <code>networkingMode=mirrored</code> in
+          <code>.wslconfig</code>, poi <code>wsl --shutdown</code>.
+        </li>
+        <li>
+          Ricorda che l&rsquo;IP di WSL cambia a ogni avvio: uno script che lo
+          legge da <code>wsl hostname -I</code> &egrave; pi&ugrave; affidabile
+          di un indirizzo scritto a mano.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>curl http://localhost:3000</code>
+        risponde da Windows e, se hai aperto il firewall, anche da un altro
+        dispositivo della rete.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se il servizio &egrave; un container Docker,
+        controlla anche la pubblicazione delle porte con <code>-p</code>. Su
+        Windows 10 la modalit&agrave; rispecchiata non &egrave; disponibile:
+        resta il portproxy.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata a dicembre 2026 sulla documentazione
+        ufficiale Microsoft e sulle note di rilascio di WSL 3.0.3. Messaggi e
+        opzioni cambiano tra versioni di Windows: controlla la tua con
+        <code>wsl --version</code> e <code>winver</code>, e prova in una
+        distribuzione di test prima di modificare <code>.wslconfig</code> o
+        <code>wsl.conf</code>.
+      </p>
+      <ul>
+        <li><a href="https://learn.microsoft.com/it-it/windows/wsl/troubleshooting" target="_blank" rel="noopener">Microsoft Learn &mdash; Troubleshooting WSL</a></li>
+        <li><a href="https://learn.microsoft.com/it-it/windows/wsl/wsl-config" target="_blank" rel="noopener">Microsoft Learn &mdash; wsl.conf e .wslconfig</a></li>
+        <li><a href="https://learn.microsoft.com/it-it/windows/wsl/networking" target="_blank" rel="noopener">Microsoft Learn &mdash; Rete di WSL</a></li>
+        <li><a href="https://learn.microsoft.com/it-it/windows/wsl/basic-commands" target="_blank" rel="noopener">Microsoft Learn &mdash; Comandi di base</a></li>
+        <li><a href="https://github.com/microsoft/WSL/releases" target="_blank" rel="noopener">GitHub &mdash; WSL releases</a></li>
+      </ul>
+      <p>
+        Per l&rsquo;installazione e i comandi quotidiani vedi
+        <a href="index.html">la panoramica della sezione WSL</a>; per i
+        container dentro Windows, <a href="../docker/index.html">Docker</a> e
+        <a href="../docker/troubleshooting.html">Troubleshooting Docker</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione WSL</span>
+        <span class="footer-right">
+          <span>Troubleshooting &middot; aggiornata il 7 dicembre 2026</span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>
