@@ -73,6 +73,7 @@ adripedia/
 │  ├─ scorciatoie.html
 │  ├─ comandi-cli.html
 │  ├─ comandi-slash.html
+│  ├─ troubleshooting.html    # dodici errori frequenti: comando, servizio, configurazione, provider, MCP, plugin, sessioni
 │  └─ faq.html
 ├─ link/                      # area Link
 │  └─ index.html              # elenco dei collegamenti esterni

@@ -69,6 +69,7 @@
                 { text: "Scorciatoie", href: "opencode/scorciatoie.html" },
                 { text: "Comandi CLI", href: "opencode/comandi-cli.html" },
                 { text: "Comandi slash", href: "opencode/comandi-slash.html" },
+                { text: "Troubleshooting", href: "opencode/troubleshooting.html" },
                 { text: "FAQ", href: "opencode/faq.html" }
               ]
             },

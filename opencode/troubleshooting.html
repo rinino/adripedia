@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting OpenCode: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting OpenCode: dodici problemi frequenti, dal comando non trovato alla configurazione ignorata, dal servizio bloccato ai provider e ai plugin.">
+  <link rel="canonical" href="https://adripedia.it/opencode/troubleshooting.html">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root=".." data-page="opencode/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Aiuto</p>
+      <h1>Troubleshooting OpenCode</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso in OpenCode V2, con il
+        messaggio vero, la causa, i comandi per confermarla e il modo per
+        verificare di aver risolto.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. I comandi funzionano su Windows e Linux salvo
+        diversa indicazione. Cerca con la casella qui sotto o con Ctrl+F il
+        messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: comando, servizio, configurazione, provider, plugin&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro controlli</h2>
+      <p>
+        OpenCode &egrave; un client con un servizio in background: la prima
+        domanda &egrave; sempre se il problema riguarda la TUI, il servizio
+        condiviso o un singolo progetto. Questi comandi rispondono.
+      </p>
+      <pre><code>opencode --version
+opencode service status
+opencode api get /api/info
+opencode debug paths</code></pre>
+      <p>
+        <code>opencode api get /api/info</code> verifica che il servizio
+        risponda davvero; <code>opencode debug paths</code> mostra dove sono
+        log, database e configurazione.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>opencode: command not found</code></td>
+              <td><a href="#comando">Controlla PATH e doppie installazioni</a></td>
+            </tr>
+            <tr>
+              <td>La TUI resta bloccata o non si apre</td>
+              <td><a href="#servizio">Stato e riavvio del servizio</a></td>
+            </tr>
+            <tr>
+              <td>La configurazione non ha effetto</td>
+              <td><a href="#configurazione">File giusto e ricarica</a></td>
+            </tr>
+            <tr>
+              <td>Una scorciatoia non funziona</td>
+              <td><a href="#scorciatoie">Keybind e terminale</a></td>
+            </tr>
+            <tr>
+              <td><code>Provider not found</code> o 401</td>
+              <td><a href="#provider">Autenticazione e nome del modello</a></td>
+            </tr>
+            <tr>
+              <td><code>opencode run</code> si blocca in CI</td>
+              <td><a href="#run">Modalit&agrave; standalone e permessi</a></td>
+            </tr>
+            <tr>
+              <td>Un server MCP non si connette</td>
+              <td><a href="#mcp">URL, comando e autenticazione</a></td>
+            </tr>
+            <tr>
+              <td>Un plugin non viene caricato</td>
+              <td><a href="#plugin">Campo <code>plugins</code> e controllo</a></td>
+            </tr>
+            <tr>
+              <td>L&rsquo;agente non modifica i file</td>
+              <td><a href="#permessi">Agente attivo e regole di permesso</a></td>
+            </tr>
+            <tr>
+              <td>Comandi o agenti del progetto assenti</td>
+              <td><a href="#definizioni">Percorsi e frontmatter</a></td>
+            </tr>
+            <tr>
+              <td>Una sessione non compare o il database &egrave; bloccato</td>
+              <td><a href="#sessioni">Servizio, percorso del database e backup</a></td>
+            </tr>
+            <tr>
+              <td>La versione non cambia dopo l&rsquo;aggiornamento</td>
+              <td><a href="#versione">Metodo di installazione e PATH</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#comando">1. opencode: command not found</a></li>
+        <li><a href="#servizio">2. La TUI non parte o il servizio &egrave; bloccato</a></li>
+        <li><a href="#configurazione">3. Le modifiche alla configurazione non hanno effetto</a></li>
+        <li><a href="#scorciatoie">4. Una scorciatoia non funziona</a></li>
+        <li><a href="#provider">5. Provider o modello non disponibili</a></li>
+        <li><a href="#run">6. opencode run fallisce in CI</a></li>
+        <li><a href="#mcp">7. Un server MCP non si connette</a></li>
+        <li><a href="#plugin">8. Un plugin non viene caricato</a></li>
+        <li><a href="#permessi">9. L&rsquo;agente non modifica i file</a></li>
+        <li><a href="#definizioni">10. Comandi, agenti o skill del progetto non compaiono</a></li>
+        <li><a href="#sessioni">11. Sessione assente o database bloccato</a></li>
+        <li><a href="#versione">12. La versione resta vecchia dopo l&rsquo;aggiornamento</a></li>
+      </ul>
+
+      <h2 id="comando">1. opencode: command not found</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>opencode: command not found</code> su Linux e macOS, oppure
+        <code>'opencode' is not recognized as an internal or external
+        command</code> su Windows. La shell non trova l&rsquo;eseguibile.
+      </p>
+      <p>
+        <strong>Causa.</strong> La cartella di installazione non &egrave; nel
+        <code>PATH</code>, il terminale &egrave; rimasto aperto da prima
+        dell&rsquo;installazione, oppure convivono pi&ugrave; installazioni e
+        vince quella sbagliata.
+      </p>
+      <p><strong>Diagnosi.</strong> Su Windows:</p>
+      <pre><code>Get-Command opencode
+where.exe opencode
+$env:PATH -split ";"</code></pre>
+      <p>Su Linux e macOS:</p>
+      <pre><code>which -a opencode
+echo "$PATH"
+opencode --version</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Chiudi e riapri il terminale: il <code>PATH</code> viene letto
+          all&rsquo;avvio e non si aggiorna da solo.
+        </li>
+        <li>
+          Se il binario esiste ma non &egrave; nel <code>PATH</code>, aggiungi
+          la sua cartella, oppure reinstalla con il metodo che preferisci.
+        </li>
+        <li>
+          Se trovi pi&ugrave; percorsi, tieni una sola installazione e togli
+          le altre: convivere con versioni diverse &egrave; la causa pi&ugrave;
+          frequente dei comportamenti incoerenti.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode --version</code> stampa la
+        versione e <code>opencode</code> apre la TUI.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con npm l&rsquo;eseguibile finisce nella
+        directory globale del gestore, che a volte non &egrave; nel
+        <code>PATH</code>: controlla con <code>npm prefix -g</code>. Su Windows
+        alcuni installer richiedono una nuova sessione anche dopo il riavvio
+        del terminale.
+      </p>
+
+      <h2 id="servizio">2. La TUI non parte o il servizio &egrave; bloccato</h2>
+      <p>
+        <strong>Sintomo.</strong> La TUI resta su una schermata vuota, le azioni
+        non rispondono, oppure ogni comando sembra attendere qualcosa. A volte
+        compare un errore di connessione al servizio.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il servizio in background &egrave; bloccato,
+        non &egrave; raggiungibile o &egrave; rimasto in uno stato incoerente
+        dopo un arresto anomalo. Raramente &egrave; il progetto: quasi sempre
+        &egrave; il servizio condiviso.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode service status
+opencode api get /api/info
+opencode --standalone</code></pre>
+      <p>
+        Se <code>api get /api/info</code> non risponde, il problema &egrave;
+        del servizio. Se <code>--standalone</code> funziona, il progetto e la
+        configurazione sono sani e resta il servizio condiviso.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riavvia il servizio: <code>opencode service restart</code>, oppure
+          <code>opencode service stop</code> seguito da
+          <code>opencode service start</code>.
+        </li>
+        <li>
+          Apri i log e cerca le righe con <code>role=server</code> per capire
+          quale componente si &egrave; fermato.
+        </li>
+        <li>
+          Non cancellare <code>service.json</code> n&eacute; il database
+          mentre diagnostichi: usa i comandi del servizio e fai un backup prima
+          di toccare i dati.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode api get /api/info</code>
+        risponde e la TUI si apre senza attese.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un client browser su un&rsquo;altra origine
+        pu&ograve; essere bloccato da CORS:
+        <code>opencode service set cors http://192.168.1.10:3001</code>. Con
+        <code>opencode serve</code> puoi avviare un server in primo piano e
+        vedere subito gli errori nel terminale.
+      </p>
+
+      <h2 id="configurazione">3. Le modifiche alla configurazione non hanno effetto</h2>
+      <p>
+        <strong>Sintomo.</strong> Cambi tema, scorciatoia o modello, salvi, ma
+        nulla cambia. A volte la TUI ignora solo una parte delle impostazioni.
+      </p>
+      <p>
+        <strong>Causa.</strong> Tema e keybind sono finiti in
+        <code>opencode.json</code> invece che in <code>cli.json</code>, la
+        configurazione &egrave; in una directory che OpenCode non scopre, un
+        file di progetto ha la precedenza, oppure il JSON non &egrave; valido.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode debug config
+opencode debug paths
+opencode reload</code></pre>
+      <p>
+        <code>debug config</code> mostra la configurazione effettivamente
+        applicata: se il valore non compare, non &egrave; stato letto.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Sposta tema, keybind e preferenze del terminale in
+          <code>~/.config/opencode/cli.json</code>: in
+          <code>opencode.json</code> vengono ignorati.
+        </li>
+        <li>
+          Tieni la configurazione globale in
+          <code>~/.config/opencode/opencode.json(c)</code> e quella di progetto
+          in <code>opencode.json(c)</code> o
+          <code>.opencode/opencode.json(c)</code>.
+        </li>
+        <li>
+          Aggiungi <code>"$schema": "https://opencode.ai/config.json"</code> e
+          correggi gli errori di sintassi: un file non valido viene scartato.
+        </li>
+        <li>
+          Forza la ricarica con <code>opencode reload</code> o <code>/reload</code>
+          nella TUI.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode debug config</code> mostra il
+        valore nuovo e la TUI lo applica.
+      </p>
+      <p>
+        <strong>Varianti.</strong> I file dentro <code>.opencode/</code> hanno
+        la precedenza su quelli diretti nella stessa directory, e le directory
+        pi&ugrave; vicine hanno la precedenza su quelle superiori. Per una prova
+        isolata puoi fondere JSON inline con
+        <code>OPENCODE_CLI_CONFIG_CONTENT</code>.
+      </p>
+
+      <h2 id="scorciatoie">4. Una scorciatoia non funziona</h2>
+      <p>
+        <strong>Sintomo.</strong> <kbd>Shift</kbd>+<kbd>Tab</kbd> non cambia
+        agente, il leader <kbd>Ctrl</kbd>+<kbd>X</kbd> non apre nulla, oppure
+        una combinazione personalizzata viene ignorata.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il terminale intercetta la combinazione, il
+        binding &egrave; stato messo nel file sbagliato, l&rsquo;ID del comando
+        non esiste e viene ignorato, oppure il timeout del leader &egrave;
+        troppo breve.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode debug config
+opencode debug paths</code></pre>
+      <p>
+        Controlla <code>keybinds</code> in
+        <code>~/.config/opencode/cli.json</code>: &egrave; l&rsquo;unico file
+        che le applica. Nella TUI, <kbd>Ctrl</kbd>+<kbd>P</kbd> apre la command
+        palette e mostra se il comando esiste.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Rimappa il comando con un ID valido, per esempio
+          <code>"agent.cycle": "alt+p"</code>.
+        </li>
+        <li>
+          Se il problema &egrave; il leader, cambia
+          <code>keybinds.leader</code> e regola
+          <code>leader.timeout</code> in millisecondi.
+        </li>
+        <li>
+          Evita combinazioni riservate dal terminale o dal sistema operativo;
+          prova in un altro terminale per capire chi le consuma.
+        </li>
+        <li>
+          Dopo il salvataggio usa <code>/reload</code> o riapri la TUI.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> La nuova combinazione esegue l&rsquo;azione e
+        <code>debug config</code> mostra il binding atteso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Dentro tmux o screen alcune combinazioni
+        vanno prima liberate dal multiplexer. Un ID sconosciuto in
+        <code>cli.json</code> non produce errori: semplicemente non fa nulla.
+      </p>
+
+      <h2 id="provider">5. Provider o modello non disponibili</h2>
+      <p>
+        <strong>Sintomo.</strong> La lista dei modelli &egrave; vuota, una
+        richiesta fallisce con <code>Provider not found</code>,
+        <code>401 Unauthorized</code> o <code>invalid api key</code>, oppure il
+        modello scelto non esiste.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il provider non &egrave; autenticato, la chiave
+        &egrave; scaduta o appartiene a un altro account, l&rsquo;ID del modello
+        &egrave; scritto in modo diverso da quello reale, oppure la variabile
+        d&rsquo;ambiente non arriva al servizio in background.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode auth list
+opencode models
+opencode run --model opencode/big-pickle "ciao"</code></pre>
+      <p>
+        Nei log cerca <code>role=server</code> e le righe del provider: il
+        messaggio distingue tra autenticazione, modello inesistente e quota.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Accedi al provider: <code>opencode auth login anthropic</code>,
+          oppure <code>--method key</code> se vuoi incollare una chiave.
+        </li>
+        <li>
+          Copia l&rsquo;ID esatto da <code>opencode models</code>: il formato
+          &egrave; <code>provider/modello</code>, con eventuale variante
+          <code>#nome</code>.
+        </li>
+        <li>
+          Se hai pi&ugrave; account, scegli quello giusto con
+          <code>opencode auth switch</code>.
+        </li>
+        <li>
+          Per una variabile d&rsquo;ambiente usata dal servizio:
+          <code>opencode service set env NOME_CHIAVE valore</code>, poi
+          <code>opencode service restart</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode run --model ... "ciao"</code>
+        risponde e <code>auth list</code> mostra l&rsquo;account attivo.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un provider personalizzato va dichiarato in
+        <code>providers</code> in <code>opencode.json</code>. Un modello pu&ograve;
+        esistere ma non essere abilitato per il tuo piano: in quel caso
+        l&rsquo;errore arriva dal provider, non da OpenCode.
+      </p>
+
+      <h2 id="run">6. opencode run fallisce in CI</h2>
+      <p>
+        <strong>Sintomo.</strong> In una pipeline <code>opencode run</code> si
+        blocca, non stampa nulla, chiede un&rsquo;approvazione che nessuno pu&ograve;
+        dare, oppure termina con un codice diverso da zero.
+      </p>
+      <p>
+        <strong>Causa.</strong> La modalit&agrave; condivisa presume una TUI e un
+        servizio persistenti, le regole di permesso chiedono conferma, manca
+        l&rsquo;autenticazione o l&rsquo;ambiente non ha un terminale.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode run --standalone --format json "Elenca i file"
+echo $LASTEXITCODE</code></pre>
+      <p>
+        Se <code>--standalone</code> funziona, il problema &egrave;
+        nell&rsquo;uso del servizio condiviso; se fallisce, leggi il log e il
+        codice di uscita.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Esegui in modalit&agrave; isolata:
+          <code>opencode run --standalone ...</code>, senza dipendere dal
+          servizio locale.
+        </li>
+        <li>
+          Passa la chiave del provider come segreto della pipeline, non nel
+          repository, e verifica che il nome della variabile sia quello atteso.
+        </li>
+        <li>
+          Per i comandi che devono partire senza domande, dichiara permessi
+          espliciti nel progetto della CI invece di lasciare <code>ask</code>.
+        </li>
+        <li>
+          Usa <code>--format json</code> per un output leggibile dagli script e
+          controlla sempre il codice di uscita.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> La pipeline termina con codice 0 e produce
+        l&rsquo;output atteso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Per un servizio condiviso tra passi diversi
+        puoi avviare <code>opencode serve</code> e chiamare l&rsquo;API con
+        <code>opencode api</code>. <code>--continue</code> e
+        <code>--session</code> richiedono che la sessione esista ancora.
+      </p>
+
+      <h2 id="mcp">7. Un server MCP non si connette</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>opencode mcp list</code> segnala un
+        errore o &laquo;needs authentication&raquo;, gli strumenti del server
+        non compaiono, oppure la connessione cade subito.
+      </p>
+      <p>
+        <strong>Causa.</strong> URL o comando sbagliato, eseguibile non trovato
+        nel <code>PATH</code>, autenticazione OAuth non completata, header o
+        variabili d&rsquo;ambiente mancanti, oppure server configurato nel
+        progetto sbagliato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode mcp list
+opencode mcp add context7 --url https://mcp.context7.com/mcp
+npx -y @modelcontextprotocol/server-everything</code></pre>
+      <p>
+        Prova il comando del server fuori da OpenCode: se non parte da solo, non
+        partir&agrave; nemmeno dentro. Nella TUI apri <code>/mcps</code> per
+        vedere lo stato e avviare l&rsquo;accesso.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Per un server remoto che richiede OAuth, apri <code>/mcps</code>,
+          scegli il server e accedi. Non lanciare
+          <code>opencode mcp auth</code> da uno script.
+        </li>
+        <li>
+          Correggi URL e comando, ricordando il separatore <code>--</code>
+          prima dell&rsquo;eseguibile nei server locali.
+        </li>
+        <li>
+          Passa chiavi e variabili con
+          <code>--header</code> o <code>--env</code>, e usa la sostituzione
+          <code>{env:NOME}</code> invece di scrivere segreti nel file.
+        </li>
+        <li>
+          Scegli il livello giusto: <code>--global</code> per tutti i progetti,
+          senza per la sola configurazione locale.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode mcp list</code> mostra il
+        server connesso e gli strumenti compaiono nella sessione.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Il servizio in background non eredita
+        l&rsquo;ambiente della shell: se il server dipende da una variabile,
+        impostala anche con <code>opencode service set env</code>. Un server
+        lento pu&ograve; apparire scollegato finch&eacute; non finisce
+        l&rsquo;avvio.
+      </p>
+
+      <h2 id="plugin">8. Un plugin non viene caricato</h2>
+      <p>
+        <strong>Sintomo.</strong> All&rsquo;avvio compare un errore del plugin,
+        i suoi comandi o strumenti non esistono, oppure
+        <code>opencode plugin list</code> non lo elenca.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il plugin &egrave; dichiarato con il vecchio
+        campo <code>plugin</code>, il percorso o il pacchetto non esiste, le
+        dipendenze non sono installate, oppure il plugin usa l&rsquo;API della V1.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode plugin list
+opencode plugin check
+opencode debug config</code></pre>
+      <p>
+        Nei log cerca le righe del plugin con <code>role=server</code>: di solito
+        indicano il file e il motivo del fallimento.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Usa il campo <code>plugins</code> in <code>opencode.json</code>: il
+          vecchio <code>plugin</code> &egrave; deprecato.
+        </li>
+        <li>
+          Installa e aggiorna dal comando dedicato:
+          <code>opencode plugin add @esempio/opencode-tui</code>, poi
+          <code>opencode plugin check</code>.
+        </li>
+        <li>
+          Verifica che il modulo esporti ci&ograve; che la V2 si aspetta e che
+          le sue dipendenze siano installate.
+        </li>
+        <li>
+          Dopo la modifica, <code>opencode reload</code> o <code>/reload</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode plugin list</code> mostra il
+        plugin attivo e i suoi comandi compaiono.
+      </p>
+      <p>
+        <strong>Varianti.</strong> I plugin che estendono la TUI si configurano
+        nel contesto del terminale; non mescolarli con quelli del server. Un
+        plugin V1 che usa l&rsquo;API vecchia va aggiornato o sostituito.
+      </p>
+
+      <h2 id="permessi">9. L&rsquo;agente non modifica i file</h2>
+      <p>
+        <strong>Sintomo.</strong> L&rsquo;agente chiede conferma a ogni riga,
+        rifiuta di scrivere o di eseguire un comando, oppure risponde che
+        l&rsquo;operazione non &egrave; permessa.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;agente attivo &egrave; Plan, che non
+        scrive; una regola <code>deny</code> copre l&rsquo;azione; le regole
+        sono in ordine sbagliato; il file system &egrave; in sola lettura; il
+        progetto usa un agente predefinito restrittivo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode debug config
+opencode debug agents</code></pre>
+      <p>
+        Controlla <code>permissions</code> e <code>default_agent</code> nella
+        configurazione applicata. Nella TUI verifica quale agente &egrave;
+        attivo e cambia con <kbd>Shift</kbd>+<kbd>Tab</kbd> o
+        <kbd>Ctrl</kbd>+<kbd>X</kbd> poi <kbd>A</kbd>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Passa all&rsquo;agente Build per le modifiche: Plan &egrave; pensato
+          per leggere e pianificare.
+        </li>
+        <li>
+          Metti le regole generiche prima delle eccezioni: vince l&rsquo;ultima
+          regola che corrisponde.
+        </li>
+        <li>
+          Concedi l&rsquo;azione necessaria con
+          <code>"effect": "allow"</code>, oppure togli la regola
+          <code>deny</code> che la copre.
+        </li>
+        <li>
+          Se il progetto &egrave; su un supporto in sola lettura o in una
+          cartella di sistema, spostalo in una directory scrivibile.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Chiedi all&rsquo;agente di creare un file di
+        prova: l&rsquo;operazione viene eseguita o chiesta una sola volta,
+        secondo le regole.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un subagente pu&ograve; avere permessi
+        diversi da quello principale. Un rifiuto del sistema operativo, per
+        esempio su una directory protetta, non dipende da OpenCode.
+      </p>
+
+      <h2 id="definizioni">10. Comandi, agenti o skill del progetto non compaiono</h2>
+      <p>
+        <strong>Sintomo.</strong> Un comando personalizzato come
+        <code>/review</code> non compare, un agente non &egrave; nella lista,
+        oppure una skill non viene caricata.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il file &egrave; nella directory sbagliata o con
+        il nome sbagliato, il frontmatter &egrave; invalido, l&rsquo;agente ha un
+        <code>mode</code> incompatibile, oppure la configurazione non viene
+        scoperta dalla directory di lavoro.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode debug agents
+opencode debug config
+opencode debug paths</code></pre>
+      <p>
+        Controlla i percorsi: i comandi stanno in
+        <code>.opencode/commands/&lt;nome&gt;.md</code>, gli agenti in
+        <code>.opencode/agents/&lt;nome&gt;.md</code>, e le versioni globali
+        sotto <code>~/.config/opencode/</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Sposta il file nella directory giusta e usa l&rsquo;estensione
+          <code>.md</code>.
+        </li>
+        <li>
+          Correggi il frontmatter: <code>description</code> obbligatoria per i
+          comandi, <code>mode</code> coerente per gli agenti.
+        </li>
+        <li>
+          Se il progetto &egrave; dentro un monorepo, verifica che la directory
+          di lavoro sia quella che contiene <code>.opencode/</code> o un suo
+          antenato.
+        </li>
+        <li>
+          Ricarica con <code>opencode reload</code> o <code>/reload</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode debug agents</code> elenca
+        l&rsquo;agente e la command palette mostra il comando.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un comando globale con lo stesso nome di uno
+        di progetto pu&ograve; essere sovrascritto. I comandi possono anche
+        essere dichiarati nel campo <code>commands</code> della configurazione,
+        ma il file <code>.md</code> resta il modo pi&ugrave; leggibile.
+      </p>
+
+      <h2 id="sessioni">11. Sessione assente o database bloccato</h2>
+      <p>
+        <strong>Sintomo.</strong> Una sessione non compare in
+        <code>session list</code>, il ripristino fallisce, oppure compare un
+        errore di database bloccato o corrotto.
+      </p>
+      <p>
+        <strong>Causa.</strong> Pi&ugrave; client o servizi accedono allo stesso
+        database, il percorso &egrave; stato cambiato con
+        <code>OPENCODE_DB</code>, il file &egrave; su una condivisione di rete o
+        un arresto anomalo ha lasciato lo stato incoerente.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode session list
+opencode debug paths db
+opencode service status</code></pre>
+      <p>
+        <code>debug paths db</code> dice quale database &egrave; in uso: se non
+        &egrave; quello che ti aspetti, il problema &egrave; il percorso.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Chiudi le altre finestre di OpenCode e riavvia il servizio:
+          <code>opencode service restart</code>.
+        </li>
+        <li>
+          Tieni il database su un disco locale, non su una condivisione di
+          rete.
+        </li>
+        <li>
+          Prima di qualunque intervento esterno, esporta la sessione con
+          <code>opencode session export &lt;id&gt; --sanitize</code> e fai un
+          backup del file.
+        </li>
+        <li>
+          Non modificare o cancellare il database mentre OpenCode &egrave;
+          aperto: usa i comandi del servizio.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode session list</code> mostra la
+        sessione e il ripristino funziona.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se hai pi&ugrave; profili, controlla
+        <code>OPENCODE_DB</code> e <code>opencode debug paths</code> prima di
+        concludere che i dati sono persi. Un export sanitizzato &egrave; anche
+        il modo giusto per condividere un caso con chi assiste.
+      </p>
+
+      <h2 id="versione">12. La versione resta vecchia dopo l&rsquo;aggiornamento</h2>
+      <p>
+        <strong>Sintomo.</strong> Dopo <code>opencode upgrade</code>,
+        <code>opencode --version</code> mostra ancora la versione precedente,
+        oppure due terminali vedono versioni diverse.
+      </p>
+      <p>
+        <strong>Causa.</strong> Convivenza di installazioni fatte con metodi
+        diversi, <code>PATH</code> che privilegia la vecchia, aggiornamento
+        eseguito con un gestore diverso da quello dell&rsquo;installazione.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>opencode --version
+where.exe opencode
+opencode debug paths</code></pre>
+      <p>Su Linux e macOS: <code>which -a opencode</code> e
+        <code>ls -l $(which opencode)</code>.</p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Aggiorna con lo stesso metodo dell&rsquo;installazione:
+          <code>opencode upgrade</code>, oppure
+          <code>opencode upgrade --method npm</code>.
+        </li>
+        <li>
+          Se <code>where.exe</code> elenca pi&ugrave; binari, rimuovi quello
+          vecchio o metti la directory giusta prima nel <code>PATH</code>.
+        </li>
+        <li>
+          Riapri il terminale: la shell conserva il percorso risolto.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>opencode --version</code> mostra la
+        versione attesa e <code>where.exe</code> indica un solo eseguibile.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Puoi fissare una versione con
+        <code>opencode upgrade 2.0.21 --method bun</code>. Se usi un gestore di
+        versioni per Node, il vecchio binario pu&ograve; restare attivo finch&eacute;
+        non cambi versione o non rimuovi l&rsquo;installazione globale
+        precedente.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata a dicembre 2026 sulla documentazione
+        ufficiale di OpenCode V2 e sulla versione <code>2.2.5</code>. Comandi e
+        messaggi possono cambiare tra versioni: controlla la tua con
+        <code>opencode --version</code> e leggi il log prima di modificare
+        configurazione, plugin o database.
+      </p>
+      <ul>
+        <li><a href="https://opencode.ai/v2/docs/troubleshooting" target="_blank" rel="noopener">OpenCode &mdash; Troubleshooting</a></li>
+        <li><a href="https://opencode.ai/v2/docs/config" target="_blank" rel="noopener">OpenCode &mdash; Configuration</a></li>
+        <li><a href="https://opencode.ai/v2/docs/cli/config" target="_blank" rel="noopener">OpenCode &mdash; CLI settings</a></li>
+        <li><a href="https://opencode.ai/v2/docs/cli/keybinds" target="_blank" rel="noopener">OpenCode &mdash; Keybinds</a></li>
+        <li><a href="https://opencode.ai/v2/docs/mcp-servers" target="_blank" rel="noopener">OpenCode &mdash; MCP servers</a></li>
+      </ul>
+      <p>
+        Per la configurazione in dettaglio vedi
+        <a href="configurazione.html">Configurazione</a>; per i comandi,
+        <a href="comandi-cli.html">Comandi CLI</a> e
+        <a href="comandi-slash.html">Comandi slash</a>. Le domande brevi sono
+        nella <a href="faq.html">pagina delle FAQ</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione OpenCode</span>
+        <span class="footer-right">
+          <span>Versione documentata: <code>2.2.5</code></span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../assets/js/site.js" defer></script>
+</body>
+</html>
