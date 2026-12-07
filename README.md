@@ -10,13 +10,17 @@ una versione da inseguire, **OpenCode**, V2, versione `2.2.5`,
 **Kubernetes**, versione `1.37`, **Java su Kubernetes**, con Java `25` LTS e
 Spring Boot `4.1.2`, **k3s**, versione `1.37.2+k3s1`, **k9s**, versione
 `0.51.0`, **Helm**, versione `4.3.2`, e **WSL**, versione `3.0.3`) e **Link**
-(collegamenti esterni).
+(collegamenti esterni). Alla radice stanno anche le pagine informative del
+sito: **Contatti**, **Privacy** e **Cookie**.
 
 ## Struttura
 
 ```
 adripedia/
 ├─ index.html                 # home del wiki
+├─ contatti.html              # contatti e informazioni sul progetto
+├─ privacy.html               # informativa privacy: titolare, dati, Google, diritti
+├─ cookie.html                # cookie policy: categorie, durate, consenso e revoca
 ├─ informatica/               # area Informatica
 │  ├─ index.html              # panoramica dell'area
 │  ├─ ai/                     # sezione AI
@@ -204,6 +208,33 @@ da solo. Senza JavaScript tutte le voci restano visibili e i controlli non
 compaiono. Per aggiungere una novità, inserisci un `<li>` in cima a
 `[data-updates-list]` in `index.html`: la paginazione si adatta da sola al
 numero di voci.
+
+## Privacy, cookie e consenso
+
+Le pagine `privacy.html`, `cookie.html` e `contatti.html` stanno alla radice:
+sono pagine informative del sito, non di un'area. Sono collegate dal gruppo
+**Adripedia** in `NAV`, dal footer e dalla `sitemap.xml`.
+
+Il consenso è gestito da `assets/js/consent.js`, caricato da `site.js` su tutte
+le pagine:
+
+- il banner offre **Accetta tutti**, **Rifiuta** e **Preferenze** con due
+  categorie separate, analisi e pubblicità;
+- la scelta è salvata in `localStorage` con la chiave
+  `adripedia-consent-v1`; revocare una categoria ricarica la pagina per
+  fermare gli script già attivi;
+- Google Tag Manager, Google Analytics e Google AdSense non vanno inseriti
+  con tag diretti: usa uno script inerte
+  `<script type="text/plain" data-consent="analytics"
+  data-consent-src="https://..."></script>` e lascia che sia `consent.js` ad
+  attivarlo. Per GTM, che può contenere sia analisi sia pubblicità, usa
+  `data-consent-any="analytics advertising"`;
+- il consenso viene inviato a Google con Consent Mode v2
+  (`analytics_storage`, `ad_storage`, `ad_user_data`,
+  `ad_personalization`);
+- quando aggiungi o cambi un servizio, aggiorna insieme banner, Privacy Policy
+  e Cookie Policy. Il titolare è **Adriano Abbruzzese / Adripedia**, il
+  contatto è **contatti@adripedia.it**.
 
 ## Aggiungere un'area
 

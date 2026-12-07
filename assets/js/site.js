@@ -26,7 +26,12 @@
   var NAV = [
     {
       label: "Adripedia",
-      items: [{ text: "Home", href: "index.html" }]
+      items: [
+        { text: "Home", href: "index.html" },
+        { text: "Contatti", href: "contatti.html" },
+        { text: "Privacy", href: "privacy.html" },
+        { text: "Cookie", href: "cookie.html" }
+      ]
     },
     {
       label: "Aree",
@@ -1109,4 +1114,13 @@
     window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
     toTop.blur();
   });
+
+  /* ---------------------------------------------------------------------
+     Consenso cookie
+     Caricato da qui perché site.js è già presente in tutte le pagine.
+     --------------------------------------------------------------------- */
+  var consentScript = document.createElement("script");
+  consentScript.src = withRoot("assets/js/consent.js");
+  consentScript.defer = true;
+  document.head.appendChild(consentScript);
 })();

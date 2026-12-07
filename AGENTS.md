@@ -103,6 +103,31 @@ testo del suggerimento.
 4. Se cambiano sezioni o pagine, aggiorna i conteggi della home e `README.md`.
 5. Esegui i checker, controlla i link interni e rivedi `git status` e `git diff`.
 
+## Privacy, cookie e consenso
+
+Le pagine `privacy.html`, `cookie.html` e `contatti.html` stanno alla radice e
+descrivono il sito, non un'area. Vanno aggiornate insieme a ogni nuovo servizio
+o nuova finalità.
+
+- Titolare: **Adriano Abbruzzese / Adripedia**. Contatto:
+  **contatti@adripedia.it**.
+- Non inserire script di Google Tag Manager, Google Analytics o Google AdSense
+  direttamente. Usa uno script inerte
+  `<script type="text/plain" data-consent="analytics"
+  data-consent-src="https://..."></script>` e lascia che `consent.js` lo
+  attivi. Per GTM, che può contenere analisi e pubblicità, usa
+  `data-consent-any="analytics advertising"`.
+- Il banner deve mantenere **Accetta tutti**, **Rifiuta** e **Preferenze**;
+  analisi e pubblicità sono categorie separate. La scelta sta in
+  `localStorage` con la chiave `adripedia-consent-v1`.
+- `consent.js` è caricato da `site.js`: non duplicare banner, preferenze o
+  logica di attivazione nelle pagine.
+- Revocare una categoria ricarica la pagina per fermare gli script già
+  attivi: non rimuovere questo comportamento.
+- Quando cambi servizi, cookie o finalità, aggiorna insieme Privacy Policy,
+  Cookie Policy e testo del banner; verifica che **Rifiuta** non produca
+  richieste a Google.
+
 ## SEO obbligatorio
 
 Ogni pagina pubblicata deve avere:
