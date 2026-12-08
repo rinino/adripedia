@@ -157,6 +157,7 @@
                 { text: "Panoramica", href: "informatica/k3s/index.html#panoramica" },
                 { text: "Installazione", href: "informatica/k3s/index.html#installazione" },
                 { text: "Comandi", href: "informatica/k3s/index.html#comandi" },
+                { text: "Troubleshooting", href: "informatica/k3s/troubleshooting.html" },
                 { text: "Approfondimenti", href: "informatica/k3s/index.html#approfondimenti" }
               ]
             },

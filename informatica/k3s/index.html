@@ -919,21 +919,30 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.37.2+k3s1 sh -</code></pre
             <code>rancher/k3s-upgrade</code> e di <code>kubectl</code>.
           </p>
 
-          <h2>Troubleshooting</h2>
+          <h2>Problemi comuni</h2>
+          <p>
+            I sintomi che tornano pi&ugrave; spesso. Per il caso completo, con
+            sintomo, causa, diagnosi, soluzione e verifica, apri
+            <a href="troubleshooting.html">Troubleshooting k3s</a>.
+          </p>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>Sintomo</th><th>Dove guardare</th><th>Comando utile</th></tr>
+                <tr><th>Sintomo</th><th>Caso</th></tr>
               </thead>
               <tbody>
-                <tr><td>Il servizio non parte</td><td>Log di systemd e prerequisiti</td><td><code>sudo journalctl -u k3s -n 200</code></td></tr>
-                <tr><td>Prerequisiti mancanti</td><td>Cgroup, moduli, porte</td><td><code>sudo k3s check-config</code></td></tr>
-                <tr><td>Un pod non parte</td><td>Eventi e stato del container</td><td><code>sudo k3s kubectl describe pod &lt;NOME&gt;</code></td></tr>
-                <tr><td>Problemi di runtime</td><td>Container e immagini</td><td><code>sudo k3s crictl ps -a</code></td></tr>
-                <tr><td>Il nodo non si unisce</td><td>Token, porta 6443, hostname</td><td><code>sudo journalctl -u k3s-agent -f</code></td></tr>
-                <tr><td>Nodo con nome gi&agrave; usato</td><td>Node password secret</td><td><code>kubectl delete node &lt;NOME&gt;</code></td></tr>
-                <tr><td>Rete instabile</td><td>Porta VXLAN o CNI</td><td><code>sudo k3s kubectl get pods -n kube-system</code></td></tr>
-                <tr><td>Stato sporco dopo test</td><td>Container e iptables</td><td><code>sudo k3s-killall.sh</code></td></tr>
+                <tr><td><code>localhost:8080 was refused</code></td><td><a href="troubleshooting.html#kubeconfig">Kubeconfig e contesto</a></td></tr>
+                <tr><td><code>Unit k3s.service entered failed state</code></td><td><a href="troubleshooting.html#servizio">Servizio, cgroup e prerequisiti</a></td></tr>
+                <tr><td><code>failed to get CA certs</code></td><td><a href="troubleshooting.html#join">Join dell&rsquo;agent</a></td></tr>
+                <tr><td><code>Node password rejected</code></td><td><a href="troubleshooting.html#nome-nodo">Nome del nodo gi&agrave; usato</a></td></tr>
+                <tr><td><code>NodeNotReady</code></td><td><a href="troubleshooting.html#nodo">Kubelet, runtime e pressione</a></td></tr>
+                <tr><td><code>failed to set up sandbox</code></td><td><a href="troubleshooting.html#cni">Flannel, VXLAN e CNI</a></td></tr>
+                <tr><td><code>ImagePullBackOff</code> o <code>no such image</code></td><td><a href="troubleshooting.html#registry">Registry e air-gap</a></td></tr>
+                <tr><td><code>address already in use</code></td><td><a href="troubleshooting.html#porte">Porte e firewall</a></td></tr>
+                <tr><td><code>etcdserver: request timed out</code></td><td><a href="troubleshooting.html#etcd">Snapshot, quorum e spazio</a></td></tr>
+                <tr><td><code>failed to decrypt</code></td><td><a href="troubleshooting.html#token">Token, cifratura e certificati</a></td></tr>
+                <tr><td>Ingress o <code>svclb</code> non raggiungibile</td><td><a href="troubleshooting.html#ingress">Traefik e ServiceLB</a></td></tr>
+                <tr><td><code>k3s-killall.sh</code> lascia stato sporco</td><td><a href="troubleshooting.html#pulizia">Mount, iptables e reinstallazione</a></td></tr>
               </tbody>
             </table>
           </div>

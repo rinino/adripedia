@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting k3s: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting k3s: dodici casi comuni su avvio del servizio, join degli agent, nodi, CNI, registry, porte, snapshot etcd, token, ingress e pulizia.">
+  <link rel="canonical" href="https://adripedia.it/informatica/k3s/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/k3s/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; k3s</p>
+      <h1>Troubleshooting k3s</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso con k3s, dal servizio
+        che non parte all&rsquo;agent che non si unisce, dal CNI ai registry,
+        fino a etcd e allo stato sporco dopo una prova.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. I comandi con <code>sudo</code> girano sul nodo k3s;
+        <code>kubectl</code> vale per il cluster. Cerca con la casella qui sotto
+        o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: k3s.service, join, NodeNotReady, flannel, registry, etcd, token, Traefik&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        k3s impacchetta il control plane in un solo binario, quindi il primo
+        controllo &egrave; sempre lo stato del servizio e dei log. Poi guarda il
+        nodo dal cluster e i container dal runtime incluso.
+      </p>
+      <pre><code>sudo systemctl status k3s
+sudo journalctl -u k3s -n 200 --no-pager
+sudo k3s kubectl get nodes -o wide
+sudo k3s crictl ps -a</code></pre>
+      <p>
+        Su un nodo che fa solo l&rsquo;agent, sostituisci <code>k3s</code> con
+        <code>k3s-agent</code> in <code>systemctl</code> e
+        <code>journalctl</code>.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>The connection to the server localhost:8080 was refused</code></td>
+              <td><a href="#kubeconfig">Kubeconfig e contesto</a></td>
+            </tr>
+            <tr>
+              <td><code>Unit k3s.service entered failed state</code></td>
+              <td><a href="#servizio">Servizio, cgroup e prerequisiti</a></td>
+            </tr>
+            <tr>
+              <td><code>failed to get CA certs</code></td>
+              <td><a href="#join">URL, token e certificati del server</a></td>
+            </tr>
+            <tr>
+              <td><code>Node password rejected</code></td>
+              <td><a href="#nome-nodo">Nome del nodo gi&agrave; usato</a></td>
+            </tr>
+            <tr>
+              <td><code>Node ... status is now: NodeNotReady</code></td>
+              <td><a href="#nodo">Kubelet, runtime e pressione</a></td>
+            </tr>
+            <tr>
+              <td><code>failed to set up sandbox</code></td>
+              <td><a href="#cni">Flannel, VXLAN e CNI</a></td>
+            </tr>
+            <tr>
+              <td><code>ImagePullBackOff</code> o <code>no such image</code></td>
+              <td><a href="#registry">Registry privato e air-gap</a></td>
+            </tr>
+            <tr>
+              <td><code>address already in use</code></td>
+              <td><a href="#porte">Porte e firewall</a></td>
+            </tr>
+            <tr>
+              <td><code>etcdserver: request timed out</code></td>
+              <td><a href="#etcd">Snapshot, quorum e spazio</a></td>
+            </tr>
+            <tr>
+              <td><code>failed to decrypt</code> o token non valido</td>
+              <td><a href="#token">Token, cifratura e certificati</a></td>
+            </tr>
+            <tr>
+              <td>Ingress o <code>svclb</code> non raggiungibile</td>
+              <td><a href="#ingress">Traefik, ServiceLB e porte</a></td>
+            </tr>
+            <tr>
+              <td><code>k3s-killall.sh</code> lascia stato sporco</td>
+              <td><a href="#pulizia">Mount, iptables e reinstallazione</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#kubeconfig">1. The connection to the server localhost:8080 was refused</a></li>
+        <li><a href="#servizio">2. Unit k3s.service entered failed state</a></li>
+        <li><a href="#join">3. failed to get CA certs</a></li>
+        <li><a href="#nome-nodo">4. Node password rejected</a></li>
+        <li><a href="#nodo">5. Node ... status is now: NodeNotReady</a></li>
+        <li><a href="#cni">6. failed to set up sandbox</a></li>
+        <li><a href="#registry">7. ImagePullBackOff e no such image</a></li>
+        <li><a href="#porte">8. address already in use</a></li>
+        <li><a href="#etcd">9. etcdserver: request timed out</a></li>
+        <li><a href="#token">10. failed to decrypt</a></li>
+        <li><a href="#ingress">11. Ingress e svclb non raggiungibili</a></li>
+        <li><a href="#pulizia">12. Stato sporco dopo test o reinstallazione</a></li>
+      </ul>
+
+      <h2 id="kubeconfig">1. The connection to the server localhost:8080 was refused</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>sudo k3s kubectl</code> funziona, mentre
+        <code>kubectl</code> senza sudo risponde
+        <code>The connection to the server localhost:8080 was refused</code> o
+        <code>Unable to connect to the server</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il kubeconfig generato da k3s sta in
+        <code>/etc/rancher/k3s/k3s.yaml</code> e non &egrave; copiato in
+        <code>~/.kube/config</code>; <code>KUBECONFIG</code> non &egrave;
+        impostato, oppure l&rsquo;utente non pu&ograve; leggerlo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>ls -l /etc/rancher/k3s/k3s.yaml
+sudo k3s kubectl get nodes
+KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get nodes
+sudo systemctl status k3s
+sudo journalctl -u k3s -n 100 --no-pager</code></pre>
+      <p>
+        Se il file esiste e il comando con <code>KUBECONFIG</code> esplicito
+        funziona, il servizio &egrave; sano: manca solo la configurazione
+        dell&rsquo;utente.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Copia il file e proteggilo:
+          <code>mkdir -p ~/.kube &amp;&amp; sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config &amp;&amp; sudo chown $USER ~/.kube/config &amp;&amp; chmod 600 ~/.kube/config</code>.
+        </li>
+        <li>
+          Se ti colleghi da un&rsquo;altra macchina, sostituisci
+          <code>server: https://127.0.0.1:6443</code> con l&rsquo;IP o il nome
+          del server e aggiungi quel nome in <code>--tls-san</code>.
+        </li>
+        <li>
+          In alternativa esporta
+          <code>export KUBECONFIG=/etc/rancher/k3s/k3s.yaml</code> nella shell.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl get nodes</code> senza sudo
+        elenca il nodo <code>Ready</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Se hai pi&ugrave; cluster, unisci i
+        kubeconfig con <code>KUBECONFIG=file1:file2</code> e controlla il
+        contesto con <code>kubectl config current-context</code>.
+      </p>
+
+      <h2 id="servizio">2. Unit k3s.service entered failed state</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>systemctl status k3s</code> mostra
+        <code>failed</code> e il journal contiene
+        <code>level=fatal msg="failed to find memory cgroup"</code>,
+        <code>failed to start containerd</code> o un errore sui moduli del
+        kernel.
+      </p>
+      <p>
+        <strong>Causa.</strong> Cgroup di memoria non disponibili, moduli
+        <code>br_netfilter</code> e <code>overlay</code> mancanti, disco pieno,
+        permessi sbagliati su <code>/var/lib/rancher</code>, SELinux o una porta
+        gi&agrave; occupata.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>sudo systemctl status k3s
+sudo journalctl -u k3s -n 200 --no-pager
+sudo k3s check-config
+cat /proc/cmdline
+mount | grep cgroup
+df -h /var/lib
+ls -ld /var/lib/rancher /var/lib/rancher/k3s</code></pre>
+      <p>
+        <code>k3s check-config</code> elenca i prerequisiti mancanti e i moduli
+        da caricare; il journal dice quale controllo ha fatto terminare il
+        processo.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Abilita cgroup v2 e il controller della memoria secondo la
+          distribuzione; su sistemi con cgroup v1 aggiungi
+          <code>cgroup_enable=memory</code> alla riga del kernel e riavvia.
+        </li>
+        <li>
+          Carica i moduli richiesti:
+          <code>sudo modprobe br_netfilter overlay</code> e rendili persistenti
+          in <code>/etc/modules-load.d/</code>.
+        </li>
+        <li>
+          Libera spazio su <code>/var/lib</code> e correggi i permessi delle
+          directory di k3s.
+        </li>
+        <li>
+          Se il journal cita una porta occupata, passa al caso 8.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>systemctl is-active k3s</code> risponde
+        <code>active</code> e <code>sudo k3s kubectl get nodes</code> mostra il
+        nodo.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su Raspberry Pi e arm64 controlla
+        l&rsquo;immagine corretta e i limiti di memoria. In un container o in
+        WSL servono privilegi e un kernel che esponga i cgroup.
+      </p>
+
+      <h2 id="join">3. failed to get CA certs</h2>
+      <p>
+        <strong>Sintomo.</strong> L&rsquo;installazione dell&rsquo;agent si
+        ferma con <code>failed to get CA certs</code>,
+        <code>Get &quot;https://.../cacerts&quot;: ... connection refused</code>
+        oppure <code>x509: certificate signed by unknown authority</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> <code>K3S_URL</code> sbagliato, porta 6443
+        chiusa o filtrata, token diverso da quello del server, certificato non
+        valido per il nome usato, orologio sfalsato o DNS che risolve un altro
+        host.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>curl -k https://&lt;server&gt;:6443/cacerts
+getent hosts &lt;server&gt;
+openssl s_client -connect &lt;server&gt;:6443 -showcerts
+sudo journalctl -u k3s-agent -n 200 --no-pager
+sudo cat /var/lib/rancher/k3s/server/node-token</code></pre>
+      <p>
+        L&rsquo;ultimo comando va eseguito sul server. Se <code>curl</code>
+        fallisce, il problema &egrave; di rete o di servizio, non del token.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Usa l&rsquo;URL completo <code>https://&lt;server&gt;:6443</code> e il
+          token del server; se il nome non &egrave; nei certificati, aggiungilo
+          con <code>--tls-san &lt;nome&gt;</code> e riavvia il server.
+        </li>
+        <li>
+          Apri la porta 6443 tra agent e server, comprese le regole del cloud o
+          del firewall locale.
+        </li>
+        <li>
+          Sincronizza l&rsquo;orologio con NTP: un errore di tempo invalida la
+          verifica TLS.
+        </li>
+        <li>
+          Se il server &egrave; dietro un load balancer, punta
+          <code>K3S_URL</code> al nome del bilanciatore coperto dal
+          certificato.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>systemctl status k3s-agent</code>
+        &egrave; <code>active</code> e il nodo compare in
+        <code>kubectl get nodes</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In HA ogni agent pu&ograve; usare lo stesso
+        endpoint del load balancer. Con pi&ugrave; interfacce imposta
+        <code>--node-ip</code> sul valore che gli altri nodi devono raggiungere.
+      </p>
+
+      <h2 id="nome-nodo">4. Node password rejected</h2>
+      <p>
+        <strong>Sintomo.</strong> L&rsquo;agent non si unisce e il journal dice
+        <code>Node password rejected, duplicate hostname?</code> oppure
+        <code>node with name &lt;nome&gt; already exists</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un nodo con lo stesso nome &egrave; gi&agrave;
+        registrato, la macchina &egrave; stata reinstallata senza rimuovere la
+        vecchia identit&agrave;, oppure una VM &egrave; stata clonata con lo
+        stesso hostname.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get nodes
+kubectl get node &lt;nome&gt; -o yaml
+sudo cat /etc/rancher/node/password
+sudo cat /var/lib/rancher/k3s/server/cred/node-passwd
+hostname</code></pre>
+      <p>
+        Il file <code>/etc/rancher/node/password</code> sul nodo deve
+        corrispondere alla voce registrata sul server.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se il vecchio nodo non esiste pi&ugrave;, rimuovilo dal cluster con
+          <code>kubectl delete node &lt;nome&gt;</code>.
+        </li>
+        <li>
+          Sul nodo reinstallato elimina
+          <code>/etc/rancher/node/password</code> e riavvia
+          <code>k3s-agent</code>, cos&igrave; viene rigenerato.
+        </li>
+        <li>
+          Se due macchine hanno lo stesso hostname, rinomina una delle due o
+          imposta <code>--node-name</code> con un nome univoco.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il nodo entra nel cluster come
+        <code>Ready</code> e non compaiono pi&ugrave; errori di password.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In ambienti con clonazione automatica,
+        imposta l&rsquo;hostname da cloud-init prima di installare k3s. Non
+        copiare <code>/etc/rancher/node/password</code> tra macchine diverse.
+      </p>
+
+      <h2 id="nodo">5. Node ... status is now: NodeNotReady</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>kubectl get nodes</code> mostra
+        <code>NotReady</code>; il journal contiene errori del kubelet, del
+        runtime o di <code>pleg</code>, e i Pod sul nodo non vengono
+        schedulati.
+      </p>
+      <p>
+        <strong>Causa.</strong> Kubelet o containerd fermi, cgroup o runtime
+        configurati male, disco o memoria esauriti, certificati scaduti, rete
+        instabile o un agente con <code>--node-ip</code> sbagliato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe node &lt;nodo&gt;
+sudo systemctl status k3s
+sudo journalctl -u k3s -n 200 --no-pager
+sudo k3s crictl ps -a
+df -h
+dmesg -T | tail -50</code></pre>
+      <p>
+        Su un nodo solo agent usa <code>k3s-agent</code>. Le condizioni
+        <code>MemoryPressure</code> e <code>DiskPressure</code> indicano quale
+        risorsa &egrave; esaurita.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riavvia il servizio giusto:
+          <code>sudo systemctl restart k3s</code> oppure
+          <code>sudo systemctl restart k3s-agent</code>.
+        </li>
+        <li>
+          Libera spazio, elimina immagini inutilizzate con
+          <code>sudo k3s crictl rmi --prune</code> e controlla i log pi&ugrave;
+          grandi.
+        </li>
+        <li>
+          Se il nodo &egrave; in manutenzione, usa
+          <code>kubectl drain &lt;nodo&gt; --ignore-daemonsets --delete-emptydir-data</code>
+          e poi <code>kubectl uncordon</code>.
+        </li>
+        <li>
+          Controlla la scadenza dei certificati e la sincronizzazione
+          dell&rsquo;orologio.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il nodo torna <code>Ready</code> e i Pod
+        ripartono o vengono schedulati su un altro nodo.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con pi&ugrave; interfacce di rete imposta
+        <code>--node-ip</code> sull&rsquo;indirizzo raggiungibile dagli altri
+        nodi. In HA controlla anche che il server non abbia perso il quorum.
+      </p>
+
+      <h2 id="cni">6. failed to set up sandbox</h2>
+      <p>
+        <strong>Sintomo.</strong> I Pod restano in <code>ContainerCreating</code>
+        con <code>failed to set up sandbox</code>,
+        <code>network plugin is not ready</code> o errori di flannel; a volte il
+        Pod parte ma non comunica con gli altri nodi.
+      </p>
+      <p>
+        <strong>Causa.</strong> Flannel non &egrave; pronto, la porta UDP 8472
+        &egrave; bloccata, l&rsquo;MTU non &egrave; corretto, i nodi hanno lo
+        stesso IP, il backend CNI &egrave; cambiato o lo stato di iptables
+        &egrave; incoerente.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get pods -n kube-system
+kubectl logs -n kube-system -l k8s-app=flannel
+sudo journalctl -u k3s | grep -i -E 'flannel|cni'
+ip link show flannel.1
+ss -lunp | grep 8472
+kubectl get nodes -o wide</code></pre>
+      <p>
+        Se i Pod di flannel non sono <code>Running</code>, il problema &egrave;
+        nel CNI, non nell&rsquo;applicazione.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Apri UDP 8472 tra tutti i nodi, o la porta del backend scelto (per
+          WireGuard &egrave; 51820).
+        </li>
+        <li>
+          Allinea l&rsquo;MTU a quello della rete: un MTU troppo alto causa
+          pacchetti persi e timeout intermittenti.
+        </li>
+        <li>
+          Verifica che ogni nodo abbia un <code>--node-ip</code> univoco e
+          raggiungibile.
+        </li>
+        <li>
+          Se hai cambiato backend o fatto test, pulisci lo stato con
+          <code>sudo k3s-killall.sh</code> e riavvia.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> I Pod di flannel sono <code>Running</code>,
+        i Pod applicativi partono e due Pod su nodi diversi si raggiungono.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con <code>--flannel-iface</code> scegli
+        l&rsquo;interfaccia giusta su host con pi&ugrave; reti. Se disabiliti
+        flannel, devi installare un altro CNI e configurarlo prima di creare
+        Pod.
+      </p>
+
+      <h2 id="registry">7. ImagePullBackOff e no such image</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>ErrImagePull</code> o
+        <code>ImagePullBackOff</code> su un registry privato, oppure
+        <code>no such image</code> in un&rsquo;installazione air-gap.
+      </p>
+      <p>
+        <strong>Causa.</strong> <code>registries.yaml</code> sbagliato,
+        credenziali o CA mancanti, mirror non raggiungibile, immagine non
+        importata nel nodo, oppure nome e tag diversi da quelli disponibili.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe pod &lt;pod&gt; -n &lt;namespace&gt;
+sudo cat /etc/rancher/k3s/registries.yaml
+sudo k3s crictl images
+sudo k3s ctr images import &lt;file.tar&gt;
+curl -k https://&lt;registry&gt;/v2/</code></pre>
+      <p>
+        <code>crictl images</code> mostra cosa vede il runtime del nodo;
+        <code>registries.yaml</code> deve essere presente su ogni nodo che
+        scarica l&rsquo;immagine.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Correggi <code>registries.yaml</code> con endpoint, credenziali e CA
+          del registry, poi riavvia k3s o k3s-agent.
+        </li>
+        <li>
+          In air-gap copia l&rsquo;archivio in
+          <code>/var/lib/rancher/k3s/agent/images/</code> e riavvia, oppure
+          importalo con <code>sudo k3s ctr images import</code>.
+        </li>
+        <li>
+          Verifica che il tag esista e che l&rsquo;architettura corrisponda a
+          quella del nodo.
+        </li>
+        <li>
+          Se il registry &egrave; interno, controlla la CA e il nome usato nel
+          certificato.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> L&rsquo;immagine compare in
+        <code>crictl images</code> e il Pod passa a <code>Running</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un mirror pu&ograve; servire solo alcuni
+        registry: elencali con <code>mirrors</code> e
+        <code>rewrite</code>. Con pi&ugrave; nodi, distribuisci lo stesso
+        <code>registries.yaml</code> prima del join.
+      </p>
+
+      <h2 id="porte">8. address already in use</h2>
+      <p>
+        <strong>Sintomo.</strong> Il servizio non parte con
+        <code>listen tcp :6443: bind: address already in use</code>, oppure
+        Ingress e ServiceLB non rispondono sulle porte 80 e 443; i nodi non
+        comunicano su 8472 o 10250.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un altro processo occupa la porta, un vecchio
+        k3s &egrave; rimasto attivo, il firewall blocca il traffico o un altro
+        ingress controller usa le stesse porte.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>sudo ss -lntup | grep -E ':(6443|80|443|8472|10250)\b'
+sudo systemctl status k3s
+sudo firewall-cmd --list-all
+sudo ufw status verbose
+kubectl get pods -n kube-system</code></pre>
+      <p>
+        <code>ss</code> mostra il processo che ascolta; se non hai
+        <code>ss</code>, usa <code>netstat -lntup</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Ferma il servizio che occupa la porta, oppure cambia la porta di k3s
+          con <code>--https-listen-port</code> o <code>--http-listen-port</code>.
+        </li>
+        <li>
+          Apri nel firewall le porte di controllo e del CNI: 6443, 8472/UDP,
+          10250 e, se usi Ingress, 80 e 443.
+        </li>
+        <li>
+          Se un vecchio processo k3s &egrave; rimasto attivo, usa
+          <code>sudo k3s-killall.sh</code> prima di riavviare.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il servizio parte, i nodi sono
+        <code>Ready</code> e Ingress risponde sulla porta attesa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In HA la porta 6443 &egrave; esposta dal load
+        balancer, non direttamente da ogni server. Con un proxy davanti a k3s
+        controlla anche <code>--advertise-port</code>.
+      </p>
+
+      <h2 id="etcd">9. etcdserver: request timed out</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>failed to take etcd snapshot</code>,
+        <code>etcdserver: request timed out</code>,
+        <code>etcdserver: database space exceeded</code> o
+        <code>etcdserver: no leader</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Disco lento o pieno, quorum perso per troppi
+        server fermi, snapshot troppo frequenti, directory non scrivibile o
+        dimensione del database oltre il limite.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>sudo k3s etcd-snapshot list
+sudo k3s etcd-snapshot save --name manual
+df -h /var/lib/rancher/k3s
+sudo k3s kubectl -n kube-system logs -l component=etcd
+sudo k3s kubectl get --raw /readyz?verbose</code></pre>
+      <p>
+        <code>/readyz?verbose</code> dice quale componente non &egrave; pronto;
+        <code>etcd-snapshot list</code> mostra se i backup sono recenti.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Libera spazio e usa un disco locale veloce per
+          <code>/var/lib/rancher/k3s</code>.
+        </li>
+        <li>
+          Salva uno snapshot prima di qualsiasi riparazione e conservalo fuori
+          dal nodo.
+        </li>
+        <li>
+          Se il quorum &egrave; perso, ripristina da snapshot con
+          <code>sudo k3s server --cluster-reset --cluster-reset-restore-path=&lt;snapshot&gt;</code>,
+          poi riavvia gli altri server uno alla volta.
+        </li>
+        <li>
+          Mantieni un numero dispari di server con etcd incorporato e riduci la
+          frequenza degli snapshot se il disco non regge.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il cluster risponde a
+        <code>kubectl get nodes</code>, gli snapshot sono elencati e etcd non
+        registra pi&ugrave; timeout.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con un database esterno (MySQL o PostgreSQL)
+        il backup e il ripristino seguono il database, non
+        <code>etcd-snapshot</code>. Non ripristinare un singolo server su un
+        cluster con quorum sano.
+      </p>
+
+      <h2 id="token">10. failed to decrypt</h2>
+      <p>
+        <strong>Sintomo.</strong> La lettura di un Secret fallisce con
+        <code>failed to decrypt</code>, l&rsquo;agent viene rifiutato per token
+        non valido, oppure il journal cita un certificato scaduto.
+      </p>
+      <p>
+        <strong>Causa.</strong> La chiave di cifratura dei Secret &egrave;
+        andata persa, il token &egrave; stato cambiato solo su alcuni nodi, un
+        certificato &egrave; scaduto o un ripristino ha riportato dati senza le
+        credenziali corrispondenti.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>sudo k3s secrets-encrypt status
+sudo ls -l /var/lib/rancher/k3s/server/cred
+sudo k3s kubectl get secrets -A
+sudo k3s kubectl get --raw /readyz?verbose
+sudo journalctl -u k3s | grep -i -E 'decrypt|certificate|token'</code></pre>
+      <p>
+        Se <code>secrets-encrypt status</code> non &egrave; disponibile o le
+        chiavi non ci sono, la cifratura &egrave; attiva ma il materiale
+        necessario manca.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Conserva e ripristina <code>/var/lib/rancher/k3s/server/cred</code>
+          insieme allo snapshot: senza chiavi i Secret cifrati non si leggono.
+        </li>
+        <li>
+          Ruota il token su tutti i nodi con la procedura di k3s: aggiorna il
+          server, poi ogni agent, e riavvia i servizi.
+        </li>
+        <li>
+          Rinnova i certificati scaduti con <code>sudo k3s certificate rotate</code>
+          e riavvia i componenti.
+        </li>
+        <li>
+          Se il danno &egrave; irreversibile, ripristina uno snapshot completo
+          invece di forzare la decifratura.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> I Secret si leggono, gli agent si uniscono e
+        <code>/readyz</code> &egrave; sano.
+      </p>
+      <p>
+        <strong>Varianti.</strong> La cifratura dei Secret va decisa prima
+        della produzione: attivarla dopo richiede una procedura di
+        ri-cifratura. Conserva le chiavi in un luogo separato dal nodo.
+      </p>
+
+      <h2 id="ingress">11. Ingress e svclb non raggiungibili</h2>
+      <p>
+        <strong>Sintomo.</strong> L&rsquo;Ingress risponde 404, 503 o va in
+        timeout; il Service resta <code>Pending</code> o i Pod
+        <code>svclb-*</code> non partono.
+      </p>
+      <p>
+        <strong>Causa.</strong> Traefik disabilitato, porte 80 e 443 occupate,
+        ServiceLB senza IP del nodo, <code>ingressClassName</code> sbagliata,
+        firewall o un altro controller che rivendica le stesse porte.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get pods -n kube-system
+kubectl get svc -A
+kubectl get ingress -A
+kubectl describe svc &lt;svc&gt; -n &lt;namespace&gt;
+kubectl logs -n kube-system -l app.kubernetes.io/name=traefik</code></pre>
+      <p>
+        Se i Pod <code>svclb</code> mancano, ServiceLB &egrave; disabilitato o
+        non riesce a programmare il DaemonSet; se Traefik manca, l&rsquo;Ingress
+        non ha un controller.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Abilita Traefik o installa un altro ingress controller e imposta la
+          <code>ingressClassName</code> corretta.
+        </li>
+        <li>
+          Libera le porte 80 e 443 o cambia le porte di ascolto del controller.
+        </li>
+        <li>
+          Su un nodo con pi&ugrave; IP imposta <code>--node-ip</code> e verifica
+          che ServiceLB usi l&rsquo;indirizzo giusto.
+        </li>
+        <li>
+          Apri le porte nel firewall e controlla che il cloud non filtri il
+          traffico in ingresso.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>curl</code> verso l&rsquo;IP del nodo
+        con l&rsquo;header <code>Host</code> corretto restituisce la risposta
+        dell&rsquo;applicazione.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con <code>--disable traefik</code> o
+        <code>--disable servicelb</code> devi fornire tu il controller e
+        l&rsquo;esposizione. Un Ingress con path e host sbagliati produce 404
+        anche quando il controller &egrave; sano.
+      </p>
+
+      <h2 id="pulizia">12. Stato sporco dopo test o reinstallazione</h2>
+      <p>
+        <strong>Sintomo.</strong> Dopo una prova o una disinstallazione, il
+        nuovo k3s non parte, restano mount e container, oppure
+        <code>k3s-killall.sh</code> termina con
+        <code>device or resource busy</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Container e mount ancora attivi, regole
+        iptables residue, directory di stato non rimossa, servizi fermati in
+        ordine sbagliato o volumi ancora montati.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>sudo k3s-killall.sh
+mount | grep -E 'k3s|containerd'
+sudo ls -la /var/lib/rancher/k3s
+sudo iptables-save | grep -i k3s
+sudo systemctl status k3s k3s-agent</code></pre>
+      <p>
+        Se un mount resta attivo, il processo che lo usa non &egrave; stato
+        terminato; <code>lsof</code> o <code>fuser</code> dicono quale.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Ferma i servizi, esegui <code>sudo k3s-killall.sh</code> e attendi che
+          container e mount siano spariti.
+        </li>
+        <li>
+          Smonta i volumi rimasti con <code>sudo umount</code> e, se serve,
+          riavvia il nodo.
+        </li>
+        <li>
+          Per una reinstallazione pulita rimuovi
+          <code>/var/lib/rancher/k3s</code>, <code>/etc/rancher/k3s</code> e
+          <code>/var/lib/cni</code> solo dopo aver salvato cio che ti serve.
+        </li>
+        <li>
+          Reinstalla con lo stesso metodo e verifica i prerequisiti con
+          <code>sudo k3s check-config</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il servizio parte, il nodo &egrave;
+        <code>Ready</code> e non restano mount o container orfani.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>k3s-uninstall.sh</code> rimuove
+        servizio e dati sul nodo, ma non i volumi applicativi esterni. Salva uno
+        snapshot etcd prima di cancellare la directory del server.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata all&rsquo;8 dicembre 2026 su k3s
+        <code>v1.37.2+k3s1</code> (3 novembre 2026). Comandi e percorsi possono
+        cambiare tra versioni: controlla la tua con
+        <code>k3s --version</code> e leggi il journal prima di modificare
+        token, storage o configurazioni di rete.
+      </p>
+      <ul>
+        <li><a href="https://docs.k3s.io/installation/requirements" target="_blank" rel="noopener">k3s Docs &mdash; Requirements</a></li>
+        <li><a href="https://docs.k3s.io/installation/network-options" target="_blank" rel="noopener">k3s Docs &mdash; Network options</a></li>
+        <li><a href="https://docs.k3s.io/installation/private-registry" target="_blank" rel="noopener">k3s Docs &mdash; Private registry</a></li>
+        <li><a href="https://docs.k3s.io/datastore/backup-restore" target="_blank" rel="noopener">k3s Docs &mdash; Backup and restore</a></li>
+        <li><a href="https://docs.k3s.io/security/secrets-encryption" target="_blank" rel="noopener">k3s Docs &mdash; Secrets encryption</a></li>
+        <li><a href="https://docs.k3s.io/advanced" target="_blank" rel="noopener">k3s Docs &mdash; Advanced options</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani vedi
+        <a href="index.html#comandi">la tab Comandi</a>; per rete, storage e
+        sicurezza, <a href="index.html#approfondimenti">gli Approfondimenti</a>.
+        Per i problemi dei Pod che k3s riporta, la pagina
+        <a href="../kubernetes/troubleshooting.html">Troubleshooting Kubernetes</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione k3s</span>
+        <span class="footer-right">
+          <span>Versione documentata: <code>v1.37.2+k3s1</code></span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>
