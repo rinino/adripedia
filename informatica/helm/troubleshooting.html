@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting Helm: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting Helm: dodici errori frequenti su release bloccate, ownership delle risorse, schema dei valori, hook, CRD, RBAC, versioni e registry OCI.">
+  <link rel="canonical" href="https://adripedia.it/informatica/helm/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/helm/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; Helm</p>
+      <h1>Troubleshooting Helm</h1>
+      <p class="lead">
+        I dodici errori che tornano pi&ugrave; spesso con Helm 4, con il
+        messaggio vero, la causa, i comandi per confermarla e il modo per
+        verificare di aver risolto.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. I comandi valgono per Helm 4; dove un flag &egrave;
+        cambiato rispetto alla serie 3 lo trovi indicato. Cerca con la casella
+        qui sotto o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: release, hook, CRD, RBAC, timeout, registry OCI&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        Helm parla con il cluster tramite lo stesso kubeconfig di
+        <code>kubectl</code> e salva le release come Secret o ConfigMap nel
+        namespace. Questi comandi dicono subito quale versione stai usando,
+        quale cluster vedi e in che stato &egrave; la release.
+      </p>
+      <pre><code>helm version
+helm list -A
+helm status &lt;release&gt; -n &lt;namespace&gt;
+kubectl config current-context</code></pre>
+      <p>
+        Se <code>helm list -A</code> non mostra la release, il problema pu&ograve;
+        essere il contesto, il namespace o i permessi, non il chart.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>release: already exists</code></td>
+              <td><a href="#release-esiste">Nome gi&agrave; usato o release precedente</a></td>
+            </tr>
+            <tr>
+              <td><code>another operation is in progress</code></td>
+              <td><a href="#operazione-in-corso">Revisione rimasta in pending</a></td>
+            </tr>
+            <tr>
+              <td><code>rendered manifests contain a resource that already exists</code></td>
+              <td><a href="#risorse-esistenti">Ownership delle risorse</a></td>
+            </tr>
+            <tr>
+              <td><code>values don&rsquo;t meet the specifications of the schema</code></td>
+              <td><a href="#schema-valori">Valori e <code>values.schema.json</code></a></td>
+            </tr>
+            <tr>
+              <td><code>cannot patch ... field is immutable</code></td>
+              <td><a href="#campo-immutabile">Campo immutabile o conflitto di apply</a></td>
+            </tr>
+            <tr>
+              <td><code>timed out waiting for the condition</code></td>
+              <td><a href="#timeout">Risorse non pronte entro il timeout</a></td>
+            </tr>
+            <tr>
+              <td><code>Job failed: BackoffLimitExceeded</code></td>
+              <td><a href="#hook">Hook di install o upgrade</a></td>
+            </tr>
+            <tr>
+              <td><code>no matches for kind ... in version</code></td>
+              <td><a href="#crd">CRD vecchi o assenti</a></td>
+            </tr>
+            <tr>
+              <td><code>Kubernetes cluster unreachable</code></td>
+              <td><a href="#cluster">Kubeconfig, contesto e rete</a></td>
+            </tr>
+            <tr>
+              <td><code>forbidden</code></td>
+              <td><a href="#forbidden">RBAC dell&rsquo;identit&agrave; usata</a></td>
+            </tr>
+            <tr>
+              <td><code>chart requires kubeVersion</code></td>
+              <td><a href="#kubeversion">Versione Kubernetes e del chart</a></td>
+            </tr>
+            <tr>
+              <td><code>unauthorized: authentication required</code></td>
+              <td><a href="#oci">Login al registry OCI</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#release-esiste">1. release: already exists</a></li>
+        <li><a href="#operazione-in-corso">2. another operation is in progress</a></li>
+        <li><a href="#risorse-esistenti">3. rendered manifests contain a resource that already exists</a></li>
+        <li><a href="#schema-valori">4. values don&rsquo;t meet the specifications of the schema</a></li>
+        <li><a href="#campo-immutabile">5. cannot patch ... field is immutable</a></li>
+        <li><a href="#timeout">6. timed out waiting for the condition</a></li>
+        <li><a href="#hook">7. Job failed: BackoffLimitExceeded</a></li>
+        <li><a href="#crd">8. no matches for kind ... in version</a></li>
+        <li><a href="#cluster">9. Kubernetes cluster unreachable</a></li>
+        <li><a href="#forbidden">10. forbidden</a></li>
+        <li><a href="#kubeversion">11. chart requires kubeVersion</a></li>
+        <li><a href="#oci">12. unauthorized: authentication required</a></li>
+      </ul>
+
+      <h2 id="release-esiste">1. release: already exists</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: INSTALLATION FAILED: cannot
+        re-use a name that is still in use</code>, oppure
+        <code>release: already exists</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Nel namespace esiste gi&agrave; una release con
+        quel nome, anche se &egrave; in stato <code>failed</code> o
+        <code>pending</code>. A volte il namespace &egrave; diverso da quello
+        che pensi, per esempio per un <code>-n</code> dimenticato o per il
+        contesto corrente.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>helm list -n &lt;namespace&gt;
+helm list -A
+helm status &lt;release&gt; -n &lt;namespace&gt;
+kubectl config view --minify --output jsonpath='{.contexts[0].context.namespace}'</code></pre>
+      <p>
+        Se la release compare in un altro namespace o con un altro stato, il
+        nome &egrave; occupato l&igrave;, non nel cluster in generale.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Scegli un nome diverso, oppure usa
+          <code>helm upgrade --install</code> per un comando idempotente che
+          installa solo se la release non esiste.
+        </li>
+        <li>
+          Se la vecchia release &egrave; un residuo fallito, ispezionala con
+          <code>helm history</code> e rimuovila con
+          <code>helm uninstall</code>, dopo aver deciso cosa fare delle risorse.
+        </li>
+        <li>
+          Per un install usa e getta puoi lasciare che Helm generi il nome con
+          <code>--generate-name</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>helm list -n &lt;namespace&gt;</code>
+        mostra una sola release con lo stato atteso e <code>helm status</code>
+        risponde <code>deployed</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Lo stesso nome in namespace diversi &egrave;
+        legittimo: Helm non ha un registro globale. Se il comando gira in CI,
+        controlla che il namespace sia esplicito, altrimenti dipende dal
+        contesto del runner.
+      </p>
+
+      <h2 id="operazione-in-corso">2. another operation is in progress</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: UPGRADE FAILED: another operation
+        (install/upgrade/rollback) is in progress</code>, e la release resta in
+        <code>pending-install</code>, <code>pending-upgrade</code> o
+        <code>pending-rollback</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Una revisione precedente &egrave; stata
+        interrotta: terminale chiuso, timeout, rete persa o processo terminato.
+        Helm considera l&rsquo;operazione ancora aperta e blocca le successive.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>helm history &lt;release&gt; -n &lt;namespace&gt;
+helm status &lt;release&gt; -n &lt;namespace&gt;
+kubectl get secret -n &lt;namespace&gt; -l owner=helm
+kubectl get pods,events -n &lt;namespace&gt;</code></pre>
+      <p>
+        Guarda l&rsquo;ultima revisione e la sua descrizione: se &egrave;
+        <code>pending-upgrade</code> da ore, nessuno sta pi&ugrave; lavorando.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se un&rsquo;operazione &egrave; davvero in corso, attendi: due comandi
+          Helm sulla stessa release non devono mai sovrapporsi.
+        </li>
+        <li>
+          Se &egrave; bloccata, riporta la release all&rsquo;ultima revisione
+          buona con <code>helm rollback &lt;release&gt; &lt;revisione&gt;
+          -n &lt;namespace&gt;</code>.
+        </li>
+        <li>
+          Se il rollback non basta, valuta
+          <code>helm uninstall --keep-history</code> e reinstalla; evita di
+          cancellare a mano i Secret della release se non hai gi&agrave; un
+          backup.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>helm history</code> termina con una
+        revisione <code>deployed</code> e un nuovo
+        <code>helm upgrade</code> parte senza errori.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con il driver di storage SQL la release non
+        &egrave; un Secret: non cercarla con <code>kubectl</code>. Non avviare
+        un secondo upgrade mentre il primo &egrave; in corso, nemmeno da un
+        altro terminale.
+      </p>
+
+      <h2 id="risorse-esistenti">3. rendered manifests contain a resource that already exists</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: INSTALLATION FAILED: Unable to
+        continue with install: ... exists and cannot be imported into the
+        current release: invalid ownership metadata</code>, con l&rsquo;invito a
+        usare <code>--take-ownership</code>; a volte il messaggio cita
+        <code>rendered manifests contain a resource that already exists</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> La risorsa esiste gi&agrave; nel cluster ma non
+        &egrave; gestita da questa release: &egrave; stata creata a mano, da un
+        altro strumento o da una release precedente con un altro nome.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get &lt;risorsa&gt; &lt;nome&gt; -n &lt;namespace&gt; -o yaml
+helm get manifest &lt;release&gt; -n &lt;namespace&gt;
+kubectl get &lt;risorsa&gt; &lt;nome&gt; -n &lt;namespace&gt; \
+  -o jsonpath='{.metadata.labels}{"\n"}{.metadata.annotations}{"\n"}'</code></pre>
+      <p>
+        Helm riconosce le risorse da
+        <code>app.kubernetes.io/managed-by=Helm</code>,
+        <code>meta.helm.sh/release-name</code> e
+        <code>meta.helm.sh/release-namespace</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Se la risorsa &egrave; quella giusta e vuoi adottarla, usa
+          <code>helm upgrade --install --take-ownership</code>.
+        </li>
+        <li>
+          Se preferisci un intervento esplicito, aggiungi le etichette e le
+          annotazioni di ownership, poi riprova.
+        </li>
+        <li>
+          Se la risorsa &egrave; un duplicato o appartiene a un&rsquo;altra
+          release, rinomina quella nuova o rimuovi il duplicato dopo aver
+          verificato che nessuno lo usi.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> L&rsquo;upgrade completa e
+        <code>helm get manifest &lt;release&gt;</code> include la risorsa
+        adottata.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Le risorse cluster-scoped, come CRD e
+        ClusterRole, possono appartenere a pi&ugrave; release: adottarle senza
+        criteri pu&ograve; rompere altri componenti. Un conflitto di
+        server-side apply produce un errore diverso, trattato nel caso 5.
+      </p>
+
+      <h2 id="schema-valori">4. values don&rsquo;t meet the specifications of the schema</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: INSTALLATION FAILED: values
+        don&rsquo;t meet the specifications of the schema(s) in the following
+        chart(s): ...</code>, seguito dal campo che non rispetta il contratto.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il chart dichiara <code>values.schema.json</code>
+        e un valore non rispetta tipo, formato, <em>enum</em> o campo
+        obbligatorio. Capita spesso con <code>--set</code>, che tratta tutto
+        come stringa, o con un valore annidato sotto la chiave sbagliata.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>helm show values &lt;chart&gt;
+helm show chart &lt;chart&gt;
+helm lint &lt;chart&gt; --values values-dev.yaml
+helm template &lt;release&gt; &lt;chart&gt; --values values-dev.yaml --debug</code></pre>
+      <p>
+        Il messaggio dello schema indica il percorso esatto del campo: confrontalo
+        con il JSON Schema del chart.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Correggi tipo e valore nel file dei valori: numero senza virgolette,
+          booleano vero o falso, campo obbligatorio presente.
+        </li>
+        <li>
+          Per i valori da riga di comando usa <code>--set-string</code> solo
+          quando serve davvero una stringa, oppure <code>--set-json</code> per
+          oggetti e array.
+        </li>
+        <li>
+          Se lo schema &egrave; vecchio rispetto al chart, aggiorna il chart;
+          <code>--skip-schema-validation</code> &egrave; un&rsquo;uscita di
+          emergenza, non una soluzione.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>helm lint</code> e
+        <code>helm template</code> passano con gli stessi valori, e
+        l&rsquo;install completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Anche gli schema dei subchart vengono
+        validati. Un valore passato con <code>--reuse-values</code> pu&ograve;
+        essere incompatibile con il nuovo schema: controlla i valori effettivi
+        con <code>helm get values</code>.
+      </p>
+
+      <h2 id="campo-immutabile">5. cannot patch ... field is immutable</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: UPGRADE FAILED: cannot patch
+        "&lt;nome&gt;" with kind &lt;tipo&gt;: ... field is immutable</code>,
+        oppure un conflitto di server-side apply con
+        <code>Apply failed with 1 conflict</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il nuovo manifest cambia un campo che Kubernetes
+        non permette di modificare sul posto, per esempio il selettore di un
+        Deployment, il <code>clusterIP</code> di un Service o il
+        <code>storageClassName</code> di un volume. Nei conflitti di apply,
+        un altro gestore ha scritto lo stesso campo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>helm get manifest &lt;release&gt; -n &lt;namespace&gt;
+kubectl diff -f manifest.yaml
+kubectl get &lt;risorsa&gt; &lt;nome&gt; -n &lt;namespace&gt; -o yaml
+kubectl get &lt;risorsa&gt; &lt;nome&gt; -n &lt;namespace&gt; -o jsonpath='{.metadata.managedFields}'</code></pre>
+      <p>
+        <code>managedFields</code> dice quale gestore possiede il campo e aiuta
+        a distinguere un vincolo dell&rsquo;API da un conflitto tra strumenti.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Evita di cambiare i campi immutabili: crea una risorsa nuova con un
+          altro nome e migra i dati, oppure accetta un recreate controllato.
+        </li>
+        <li>
+          Quando il recreate &egrave; accettabile, usa
+          <code>helm upgrade --force-replace</code>: in Helm 4 sostituisce
+          <code>--force</code>, che resta come alias deprecato.
+        </li>
+        <li>
+          Per un conflitto di apply, allinea il campo o forza la scrittura con
+          <code>--force-conflicts</code>, dopo aver capito chi altro lo gestisce.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> L&rsquo;upgrade completa e la risorsa ha la
+        specifica attesa; <code>kubectl diff</code> non segnala pi&ugrave;
+        differenze inattese.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>--force-replace</code> pu&ograve;
+        ricreare la risorsa e causare un&rsquo;interruzione: non usarlo alla
+        cieca su StatefulSet, volumi o risorse con dati. Se il campo
+        immutabile &egrave; in un CRD, il problema &egrave; dello schema, non
+        del chart.
+      </p>
+
+      <h2 id="timeout">6. timed out waiting for the condition</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: UPGRADE FAILED: timed out waiting
+        for the condition</code>, spesso dopo cinque minuti, con la release in
+        <code>failed</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Con <code>--wait</code> Helm aspetta che le
+        risorse siano pronte entro <code>--timeout</code>. Un&rsquo;immagine non
+        scaricabile, una probe che fallisce, un Pod non schedulabile o un Job
+        lento fanno scadere il tempo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get pods,svc,events -n &lt;namespace&gt;
+kubectl describe pod &lt;pod&gt; -n &lt;namespace&gt;
+kubectl logs &lt;pod&gt; -n &lt;namespace&gt; --previous
+helm status &lt;release&gt; -n &lt;namespace&gt;</code></pre>
+      <p>
+        Cerca <code>ImagePullBackOff</code>, <code>CrashLoopBackOff</code>,
+        <code>Unschedulable</code> o <code>Readiness probe failed</code>: il
+        timeout &egrave; la conseguenza, non la causa.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Correggi il problema della risorsa: immagine, segreto, risorse,
+          probe o PVC.
+        </li>
+        <li>
+          Aumenta <code>--timeout</code> solo se il tempo &egrave; davvero il
+          problema, per esempio per una migrazione lunga.
+        </li>
+        <li>
+          In Helm 4 scegli la strategia di attesa:
+          <code>--wait=watcher</code> segue lo stato delle risorse,
+          <code>--wait=hookOnly</code> &egrave; il default quando il flag &egrave;
+          omesso. Aggiungi <code>--wait-for-jobs</code> se il chart installa
+          Job.
+        </li>
+        <li>
+          Per non lasciare una release a met&agrave;, usa
+          <code>--rollback-on-failure</code>, il nuovo nome di
+          <code>--atomic</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Tutti i Pod sono <code>Running</code> e
+        pronti, i Job completati, e <code>helm status</code> dice
+        <code>deployed</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Il timeout vale per singole operazioni, non
+        per l&rsquo;intera release. Gli hook hanno attese proprie: un hook lento
+        pu&ograve; scadere anche se i Pod sono pronti.
+      </p>
+
+      <h2 id="hook">7. Job failed: BackoffLimitExceeded</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: INSTALLATION FAILED: failed
+        pre-install: job failed: BackoffLimitExceeded</code>, oppure
+        <code>post-upgrade hooks failed</code>, con la release non completata.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un hook di install, upgrade o test &egrave;
+        fallito: migrazione non riuscita, immagine sbagliata, credenziali
+        mancanti, dipendenza non ancora pronta o tempo troppo breve.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>helm get hooks &lt;release&gt; -n &lt;namespace&gt;
+kubectl get jobs,pods -n &lt;namespace&gt;
+kubectl logs job/&lt;job&gt; -n &lt;namespace&gt;
+kubectl describe job &lt;job&gt; -n &lt;namespace&gt;</code></pre>
+      <p>
+        Il log del Job dice quasi sempre la causa vera; il messaggio di Helm
+        riporta solo che il Job ha esaurito i tentativi.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Correggi il comando o la configurazione dell&rsquo;hook e riprova
+          dopo aver rimosso le risorse del tentativo fallito.
+        </li>
+        <li>
+          Imposta <code>hook-delete-policy: before-hook-creation</code> o
+          <code>before-hook-creation,hook-succeeded</code>, cos&igrave; il
+          tentativo successivo parte pulito.
+        </li>
+        <li>
+          Usa i pesi degli hook per garantire l&rsquo;ordine: migrazione prima
+          dei Deployment, test dopo.
+        </li>
+        <li>
+          <code>--no-hooks</code> serve solo per un&rsquo;emergenza: salta la
+          migrazione e pu&ograve; lasciare dati incoerenti.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il Job dell&rsquo;hook risulta
+        <code>Complete</code> e <code>helm history</code> mostra la revisione
+        <code>deployed</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Gli hook non sono risorse normali della
+        release: <code>helm uninstall</code> non li rimuove se la politica li
+        conserva. Un Job che dipende da un Secret creato nello stesso hook
+        richiede un peso successivo.
+      </p>
+
+      <h2 id="crd">8. no matches for kind ... in version</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: UPGRADE FAILED: unable to build
+        kubernetes objects from new release manifest: resource mapping not
+        found ... no matches for kind "&lt;tipo&gt;" in version
+        "&lt;gruppo/versione&gt;"</code>, oppure il CRD esiste ma non ha la
+        versione nuova.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il chart usa una versione di API che il cluster
+        non serve, oppure i CRD nella cartella <code>crds/</code> non sono stati
+        aggiornati: Helm li installa solo se assenti e non li aggiorna.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl api-resources | grep &lt;gruppo&gt;
+kubectl get crd &lt;nome&gt; -o yaml
+helm show crds &lt;chart&gt;
+helm template &lt;release&gt; &lt;chart&gt; | grep -E 'apiVersion|kind'</code></pre>
+      <p>
+        Confronta la versione servita dal cluster con quella scritta nei
+        manifest generati.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Applica i CRD come passo separato prima dell&rsquo;upgrade:
+          <code>kubectl apply -f crds/</code> o il file fornito dal progetto.
+        </li>
+        <li>
+          Verifica che la nuova versione del CRD sia servita e che il webhook di
+          conversione, se presente, abbia certificati validi.
+        </li>
+        <li>
+          Se i CRD sono gestiti fuori dal chart, usa
+          <code>--skip-crds</code> per evitare che Helm ci provi.
+        </li>
+        <li>
+          Se il chart richiede un cluster troppo vecchio, aggiorna il cluster o
+          usa una versione precedente del chart.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl get crd &lt;nome&gt;</code>
+        mostra la versione attesa e l&rsquo;upgrade del chart completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Aggiornare un CRD pu&ograve; invalidare
+        oggetti gi&agrave; salvati: fai un backup e prova in un cluster di test.
+        Un CRD cluster-scoped non appartiene a un namespace e non va rimosso con
+        <code>helm uninstall</code> senza valutare gli altri utenti.
+      </p>
+
+      <h2 id="cluster">9. Kubernetes cluster unreachable</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: Kubernetes cluster unreachable:
+        Get "https://...": dial tcp ...: connect: connection refused</code>, un
+        timeout di rete, oppure <code>x509: certificate signed by unknown
+        authority</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Kubeconfig o contesto sbagliato, cluster spento,
+        VPN non connessa, certificato scaduto o CA diversa, proxy aziendale.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl config current-context
+kubectl config view --minify
+kubectl cluster-info
+kubectl get namespaces</code></pre>
+      <p>
+        Se <code>kubectl</code> fallisce allo stesso modo, Helm non c&rsquo;entra:
+        il problema &egrave; nell&rsquo;accesso al cluster.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Seleziona il contesto giusto con
+          <code>kubectl config use-context</code>, oppure passa
+          <code>--kube-context</code> a Helm.
+        </li>
+        <li>
+          Imposta <code>KUBECONFIG</code> sul file corretto; su Windows
+          controlla che il percorso non contenga variabili non espanse.
+        </li>
+        <li>
+          Per un cluster gestito, rigenera le credenziali con il comando del
+          provider, per esempio <code>aws eks update-kubeconfig</code>,
+          <code>gcloud container clusters get-credentials</code> o
+          <code>az aks get-credentials</code>.
+        </li>
+        <li>
+          Se c&rsquo;&egrave; un proxy, configuralo anche per Helm; se il
+          certificato &egrave; scaduto, rinnovalo invece di disattivare la
+          verifica.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl get namespaces</code> risponde
+        e <code>helm list -A</code> elenca le release.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Helm rispetta <code>KUBECONFIG</code> e
+        <code>HELM_KUBECONTEXT</code>: una shell dove <code>kubectl</code>
+        funziona pu&ograve; non essere la stessa in cui gira Helm. In CI il
+        file kubeconfig va creato come segreto, non incollato nel repository.
+      </p>
+
+      <h2 id="forbidden">10. forbidden</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: INSTALLATION FAILED: ...
+        is forbidden: User "&lt;utente&gt;" cannot &lt;verbo&gt; resource
+        "&lt;risorsa&gt;" in API group ... in the namespace
+        "&lt;namespace&gt;"</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;identit&agrave; usata non ha i permessi
+        RBAC necessari, oppure il chart crea risorse cluster-scoped che
+        richiedono permessi pi&ugrave; ampi. In CI il ServiceAccount pu&ograve;
+        essere diverso da quello che pensavi.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl auth can-i create deployments -n &lt;namespace&gt;
+kubectl auth can-i '*' '*' --all-namespaces
+kubectl config view --minify --output jsonpath='{.users[0].name}'
+kubectl get rolebindings,clusterrolebindings -A | grep &lt;utente&gt;</code></pre>
+      <p>
+        Ripeti <code>auth can-i</code> per ogni tipo di risorsa che il chart
+        crea, compresi Secret usati per lo storage delle release.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Concedi il minimo necessario con un Role e un RoleBinding nel
+          namespace, oppure un ClusterRole per le risorse cluster-scoped.
+        </li>
+        <li>
+          In CI usa un ServiceAccount dedicato e passalo a Helm con
+          <code>--kube-as-user</code> o con il kubeconfig corretto.
+        </li>
+        <li>
+          Se il chart crea CRD o ClusterRole, decidi consapevolmente se
+          concedere quei permessi o installare quei componenti separatamente.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl auth can-i</code> risponde
+        <code>yes</code> per tutte le azioni necessarie e l&rsquo;install
+        completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un errore <code>forbidden</code> su
+        <code>secrets</code> durante <code>helm list</code> significa che manca
+        il permesso di lettura sullo storage delle release, non sul chart.
+        L&rsquo;impersonazione richiede a sua volta il permesso di impersonare.
+      </p>
+
+      <h2 id="kubeversion">11. chart requires kubeVersion</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: INSTALLATION FAILED: chart
+        requires kubeVersion: &gt;=1.30.0-0 which is incompatible with
+        Kubernetes v1.28.x</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il campo <code>kubeVersion</code> in
+        <code>Chart.yaml</code> dichiara una versione minima o massima che il
+        cluster non rispetta. A volte il cluster &egrave; stato aggiornato ma
+        Helm sta parlando con un altro contesto.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>helm show chart &lt;chart&gt;
+kubectl version
+helm version
+kubectl config current-context</code></pre>
+      <p>
+        La versione che conta &egrave; quella del server, non quella del client.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Aggiorna il cluster alla versione richiesta, oppure usa una versione
+          precedente e compatibile del chart.
+        </li>
+        <li>
+          Se stai solo generando i manifest, <code>helm template</code> e
+          <code>helm lint</code> accettano <code>--kube-version</code> per
+          simulare un cluster diverso; non &egrave; una scorciatoia per
+          installare su un cluster non supportato.
+        </li>
+        <li>
+          Controlla di non avere pi&ugrave; contesti aperti: un
+          <code>kubectl</code> aggiornato non garantisce che Helm stia parlando
+          con lo stesso cluster.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>helm show chart</code> e
+        <code>kubectl version</code> sono compatibili e l&rsquo;install
+        completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Il vincolo riguarda la versione di
+        Kubernetes, non quella di Helm. Un chart con <code>apiVersion: v2</code>
+        pu&ograve; comunque richiedere un cluster recente per le API che usa.
+      </p>
+
+      <h2 id="oci">12. unauthorized: authentication required</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: INSTALLATION FAILED: ...:
+        unauthorized: authentication required</code>, <code>403 Forbidden</code>
+        o <code>failed to authorize: ... 401 Unauthorized</code> durante
+        <code>pull</code>, <code>push</code> o install da un registry OCI.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il registry non &egrave; autenticato, il token
+        &egrave; scaduto, l&rsquo;account non ha accesso al repository, oppure
+        hai fatto <code>docker login</code> e presumevi che valesse anche per
+        Helm. I file di configurazione sono separati.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>helm registry login &lt;registry&gt;
+helm show chart oci://&lt;registry&gt;/&lt;progetto&gt;/&lt;chart&gt; --version &lt;versione&gt;
+helm env
+kubectl get secret -n &lt;namespace&gt; &lt;segreto-pull&gt; -o yaml</code></pre>
+      <p>
+        <code>helm env</code> mostra quale file di configurazione del registry
+        sta usando Helm: spesso &egrave; diverso da quello di Docker.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Accedi con <code>helm registry login &lt;registry&gt;</code> e, in
+          CI, passa il token con <code>--password-stdin</code> invece che sulla
+          riga di comando.
+        </li>
+        <li>
+          Usa il riferimento completo <code>oci://</code> con
+          <code>--version</code>: senza versione Helm cerca l&rsquo;ultima e
+          pu&ograve; incontrare un repository diverso.
+        </li>
+        <li>
+          Verifica che l&rsquo;account o il robot abbia il permesso di lettura
+          sul repository, non solo sull&rsquo;organizzazione.
+        </li>
+        <li>
+          Se il registry &egrave; in HTTP solo in una rete di test, usa
+          <code>--plain-http</code>; non disattivare la verifica TLS in
+          produzione.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>helm show chart oci://...</code>
+        restituisce il chart e l&rsquo;install completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Per un cluster che scarica immagini da un
+        registry privato serve anche un <code>imagePullSecret</code>, che
+        &egrave; un problema del Pod e non del login di Helm. In CI pu&ograve;
+        servire <code>HELM_REGISTRY_CONFIG</code> per puntare a un file
+        temporaneo.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata all&rsquo;8 dicembre 2026 su Helm 4, con
+        la versione documentata <code>v4.3.2</code> (novembre 2026). Messaggi e
+        flag possono cambiare tra versioni: controlla la tua con
+        <code>helm version</code> e leggi lo stato della release prima di
+        modificare storage, CRD o permessi.
+      </p>
+      <ul>
+        <li><a href="https://helm.sh/docs/helm/helm_upgrade/" target="_blank" rel="noopener">Helm Docs &mdash; helm upgrade</a></li>
+        <li><a href="https://helm.sh/docs/helm/helm_install/" target="_blank" rel="noopener">Helm Docs &mdash; helm install</a></li>
+        <li><a href="https://helm.sh/docs/helm/helm_rollback/" target="_blank" rel="noopener">Helm Docs &mdash; helm rollback</a></li>
+        <li><a href="https://helm.sh/docs/topics/charts_hooks/" target="_blank" rel="noopener">Helm Docs &mdash; Chart hooks</a></li>
+        <li><a href="https://helm.sh/docs/topics/charts/" target="_blank" rel="noopener">Helm Docs &mdash; Charts</a></li>
+        <li><a href="https://helm.sh/docs/topics/registries/" target="_blank" rel="noopener">Helm Docs &mdash; OCI registries</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani vedi
+        <a href="index.html#comandi">la tab Comandi</a>; per chart, valori e
+        template, <a href="index.html#chart">Chart e template</a>. Per i
+        problemi dei Pod che Helm riporta, la pagina
+        <a href="../kubernetes/index.html">Kubernetes</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione Helm</span>
+        <span class="footer-right">
+          <span>Troubleshooting &middot; aggiornata l&rsquo;8 dicembre 2026</span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>

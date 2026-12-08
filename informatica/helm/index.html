@@ -79,10 +79,6 @@
                   aria-selected="false" aria-controls="sicurezza" tabindex="-1">
             Sicurezza
           </button>
-          <button class="tab" id="tab-troubleshooting" type="button" role="tab"
-                  aria-selected="false" aria-controls="troubleshooting" tabindex="-1">
-            Troubleshooting
-          </button>
         </div>
 
         <!-- ================================================================
@@ -277,6 +273,70 @@ helm list -A</code></pre>
             <code>%APPDATA%\helm</code> su Windows. <code>helm env</code> mostra
             i percorsi effettivi.
           </p>
+
+          <h2>Problemi comuni</h2>
+          <p>
+            I messaggi che tornano pi&ugrave; spesso. Per il caso completo, con
+            sintomo, causa, diagnosi, soluzione e verifica, apri
+            <a href="troubleshooting.html">Troubleshooting Helm</a>.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Messaggio o sintomo</th><th>Caso</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>release: already exists</code></td>
+                  <td><a href="troubleshooting.html#release-esiste">Nome gi&agrave; usato o release precedente</a></td>
+                </tr>
+                <tr>
+                  <td><code>another operation is in progress</code></td>
+                  <td><a href="troubleshooting.html#operazione-in-corso">Revisione rimasta in pending</a></td>
+                </tr>
+                <tr>
+                  <td><code>rendered manifests contain a resource that already exists</code></td>
+                  <td><a href="troubleshooting.html#risorse-esistenti">Ownership delle risorse</a></td>
+                </tr>
+                <tr>
+                  <td><code>values don&rsquo;t meet the specifications of the schema</code></td>
+                  <td><a href="troubleshooting.html#schema-valori">Valori e schema</a></td>
+                </tr>
+                <tr>
+                  <td><code>cannot patch ... field is immutable</code></td>
+                  <td><a href="troubleshooting.html#campo-immutabile">Campo immutabile o conflitto di apply</a></td>
+                </tr>
+                <tr>
+                  <td><code>timed out waiting for the condition</code></td>
+                  <td><a href="troubleshooting.html#timeout">Risorse non pronte entro il timeout</a></td>
+                </tr>
+                <tr>
+                  <td><code>Job failed: BackoffLimitExceeded</code></td>
+                  <td><a href="troubleshooting.html#hook">Hook di install o upgrade</a></td>
+                </tr>
+                <tr>
+                  <td><code>no matches for kind ... in version</code></td>
+                  <td><a href="troubleshooting.html#crd">CRD vecchi o assenti</a></td>
+                </tr>
+                <tr>
+                  <td><code>Kubernetes cluster unreachable</code></td>
+                  <td><a href="troubleshooting.html#cluster">Kubeconfig, contesto e rete</a></td>
+                </tr>
+                <tr>
+                  <td><code>forbidden</code></td>
+                  <td><a href="troubleshooting.html#forbidden">RBAC dell&rsquo;identit&agrave; usata</a></td>
+                </tr>
+                <tr>
+                  <td><code>chart requires kubeVersion</code></td>
+                  <td><a href="troubleshooting.html#kubeversion">Versione Kubernetes e del chart</a></td>
+                </tr>
+                <tr>
+                  <td><code>unauthorized: authentication required</code></td>
+                  <td><a href="troubleshooting.html#oci">Login al registry OCI</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           <h2>Fonti</h2>
           <ul>
@@ -788,131 +848,6 @@ helm status monitoring -n monitoring</code></pre>
             <li><a href="https://helm.sh/docs/topics/registries/" target="_blank" rel="noopener">Helm Docs &mdash; Registries</a></li>
             <li><a href="https://helm.sh/docs/chart_best_practices/" target="_blank" rel="noopener">Helm Docs &mdash; Best Practices</a></li>
             <li><a href="https://kubernetes.io/docs/concepts/security/" target="_blank" rel="noopener">Kubernetes Docs &mdash; Security</a></li>
-          </ul>
-        </section>
-
-        <!-- ================================================================
-             Troubleshooting
-             ================================================================ -->
-        <section class="tabpanel" id="troubleshooting" role="tabpanel" aria-labelledby="tab-troubleshooting" hidden>
-          <h2>Da dove cominciare</h2>
-          <p>
-            Davanti a un errore, non riapplicare subito lo stesso comando. La
-            sequenza che risolve la maggior parte dei casi &egrave;:
-          </p>
-          <ol>
-            <li><code>helm status</code> e <code>helm history</code> per capire in che stato &egrave; la release.</li>
-            <li><code>helm get manifest</code> per vedere ci&ograve; che &egrave; stato inviato davvero.</li>
-            <li><code>kubectl get events</code>, <code>kubectl describe</code> e i log dei Pod per l&rsquo;errore concreto.</li>
-            <li><code>helm get hooks</code> se il problema nasce durante install o upgrade.</li>
-          </ol>
-          <pre><code>helm status monitoring -n monitoring
-helm history monitoring -n monitoring
-helm get manifest monitoring -n monitoring
-kubectl get pods,svc,events -n monitoring
-kubectl describe pod &lt;pod&gt; -n monitoring
-kubectl logs &lt;pod&gt; -n monitoring --previous</code></pre>
-
-          <h2>Errori frequenti</h2>
-          <table>
-            <thead>
-              <tr><th>Messaggio o sintomo</th><th>Causa probabile</th><th>Cosa fare</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>release: already exists</code></td>
-                <td>Esiste gi&agrave; una release con quel nome nel namespace.</td>
-                <td>Usa <code>helm list -n &lt;namespace&gt;</code> e scegli un altro nome, oppure <code>helm upgrade --install</code>.</td>
-              </tr>
-              <tr>
-                <td><code>another operation is in progress</code></td>
-                <td>Una revisione precedente &egrave; rimasta bloccata.</td>
-                <td>Controlla <code>helm history</code>; se serve, riprendi con un rollback o un uninstall consapevole. Evita di cancellare i Secret a mano senza aver capito lo stato.</td>
-              </tr>
-              <tr>
-                <td><code>rendered manifests contain a resource that already exists</code></td>
-                <td>La risorsa esiste ma non &egrave; gestita da questa release.</td>
-                <td>Rimuovi il duplicato, importa la risorsa con <code>--take-ownership</code> o cambia nome.</td>
-              </tr>
-              <tr>
-                <td><code>values don&rsquo;t meet the specifications of the schema</code></td>
-                <td><code>values.schema.json</code> ha rifiutato un valore.</td>
-                <td>Leggi il messaggio, correggi tipo o campo obbligatorio; non disattivare lo schema senza motivo.</td>
-              </tr>
-              <tr>
-                <td><code>cannot patch ... field is immutable</code></td>
-                <td>Un campo non pu&ograve; essere modificato in place.</td>
-                <td>Valuta <code>--force-replace</code> (nuovo nome di <code>--force</code>) o un intervento manuale controllato.</td>
-              </tr>
-              <tr>
-                <td><code>timed out waiting for the condition</code></td>
-                <td>Le risorse non sono diventate pronte entro il timeout.</td>
-                <td>Guarda Pod ed eventi; aumenta <code>--timeout</code> solo se il tempo &egrave; davvero il problema.</td>
-              </tr>
-              <tr>
-                <td>Hook fallito</td>
-                <td>Job di migrazione, test o pulizia non terminato.</td>
-                <td><code>helm get hooks</code>, log del Pod e <code>hook-delete-policy</code>; correggi l&rsquo;hook e riprova.</td>
-              </tr>
-              <tr>
-                <td>CRD non aggiornati</td>
-                <td>Helm non aggiorna i CRD esistenti.</td>
-                <td>Applica il nuovo schema CRD come passo separato, dopo aver verificato la compatibilit&agrave;.</td>
-              </tr>
-              <tr>
-                <td><code>Kubernetes cluster unreachable</code></td>
-                <td>Kubeconfig, contesto o rete non corretti.</td>
-                <td><code>kubectl config current-context</code>, <code>kubectl cluster-info</code>, VPN e certificati.</td>
-              </tr>
-              <tr>
-                <td><code>forbidden</code></td>
-                <td>L&rsquo;identit&agrave; usata non ha i permessi RBAC.</td>
-                <td><code>kubectl auth can-i</code> e verifica del ServiceAccount o dell&rsquo;utente.</td>
-              </tr>
-              <tr>
-                <td><code>chart requires kubeVersion</code></td>
-                <td>Il chart richiede una versione Kubernetes pi&ugrave; recente.</td>
-                <td>Aggiorna il cluster o usa una versione compatibile del chart.</td>
-              </tr>
-              <tr>
-                <td>Errore di autenticazione OCI</td>
-                <td>Registry non loggato o credenziali scadute.</td>
-                <td><code>helm registry login</code> e verifica del registry config.</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <h2>Release bloccata</h2>
-          <p>
-            Una release in stato <code>pending-install</code> o
-            <code>pending-upgrade</code> spesso indica un&rsquo;operazione
-            interrotta. Prima leggi la storia e i manifest; poi scegli tra
-            rollback, uninstall o correzione manuale. Cancellare il Secret della
-            release pu&ograve; sbloccare Helm, ma lascia le risorse nel cluster e
-            va fatto solo dopo aver capito cosa si sta perdendo.
-          </p>
-          <pre><code>helm history monitoring -n monitoring
-helm rollback monitoring &lt;revisione&gt; -n monitoring
-helm uninstall monitoring -n monitoring --keep-history</code></pre>
-
-          <h2>Debug del rendering</h2>
-          <p>
-            Se il manifest generato &egrave; sbagliato, il cluster non c&rsquo;entra:
-          </p>
-          <pre><code>helm template demo ./demo --values values-dev.yaml --debug
-helm lint ./demo --values values-dev.yaml
-helm install demo ./demo --dry-run=client --debug</code></pre>
-          <p>
-            <code>helm template</code> &egrave; il modo pi&ugrave; veloce per
-            vedere l&rsquo;effetto di un valore senza installare nulla.
-          </p>
-
-          <h2>Fonti</h2>
-          <ul>
-            <li><a href="https://helm.sh/docs/helm/helm_status/" target="_blank" rel="noopener">Helm Docs &mdash; helm status</a></li>
-            <li><a href="https://helm.sh/docs/helm/helm_history/" target="_blank" rel="noopener">Helm Docs &mdash; helm history</a></li>
-            <li><a href="https://helm.sh/docs/helm/helm_get/" target="_blank" rel="noopener">Helm Docs &mdash; helm get</a></li>
-            <li><a href="https://helm.sh/docs/faq/" target="_blank" rel="noopener">Helm Docs &mdash; FAQ</a></li>
           </ul>
         </section>
       </div>

@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://adripedia.it/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/contatti.html</loc>
@@ -18,7 +18,7 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/ai/</loc>
@@ -126,7 +126,11 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/helm/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-08</lastmod>
+  </url>
+  <url>
+    <loc>https://adripedia.it/informatica/helm/troubleshooting.html</loc>
+    <lastmod>2026-12-08</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/wsl/</loc>
