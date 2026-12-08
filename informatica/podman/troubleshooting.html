@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting Podman: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting Podman: dodici errori frequenti su rootless, subuid, rete pasta, permessi SELinux, socket, Podman machine, Quadlet, registry OCI e storage.">
+  <link rel="canonical" href="https://adripedia.it/informatica/podman/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/podman/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; Podman</p>
+      <h1>Troubleshooting Podman</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso con Podman 6, dal
+        rootless alla rete, dai permessi ai registry, con il messaggio vero e i
+        comandi per arrivare alla causa.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. I comandi valgono per la shell Linux; su Windows e
+        macOS girano dentro la macchina gestita da <code>podman machine</code>.
+        Cerca con la casella qui sotto o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: rootless, pasta, SELinux, socket, machine, registry, storage&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        Questi comandi dicono che versione stai usando, con quale backend di
+        rete e storage sta lavorando Podman, come &egrave; mappato il tuo utente
+        e se lo storage &egrave; coerente. Sono la base di quasi ogni diagnosi.
+      </p>
+      <pre><code>podman version
+podman info
+podman unshare cat /proc/self/uid_map
+podman system check</code></pre>
+      <p>
+        <code>podman info</code> riporta driver di storage, backend di rete e
+        runtime OCI; <code>podman system check</code> controlla lo storage e
+        segnala corruzioni o lock anomali.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>cannot clone: Operation not permitted</code></td>
+              <td><a href="#userns">Namespace utente e intervalli subuid</a></td>
+            </tr>
+            <tr>
+              <td><code>newuidmap: command not found</code></td>
+              <td><a href="#newuidmap">Helper <code>uidmap</code> mancanti</a></td>
+            </tr>
+            <tr>
+              <td><code>pasta: command not found</code></td>
+              <td><a href="#pasta">Rete rootless senza <code>passt</code></a></td>
+            </tr>
+            <tr>
+              <td><code>permission denied</code> su un bind mount</td>
+              <td><a href="#permessi">UID, modalit&agrave; e SELinux</a></td>
+            </tr>
+            <tr>
+              <td><code>short-name resolution enforced</code></td>
+              <td><a href="#nome-breve">Riferimento completo al registry</a></td>
+            </tr>
+            <tr>
+              <td><code>Cannot connect to Podman socket</code></td>
+              <td><a href="#socket">Socket e connessione</a></td>
+            </tr>
+            <tr>
+              <td><code>podman machine</code> non parte</td>
+              <td><a href="#machine">WSL, Hyper-V e stato della VM</a></td>
+            </tr>
+            <tr>
+              <td><code>unauthorized: authentication required</code></td>
+              <td><a href="#login">Login al registry</a></td>
+            </tr>
+            <tr>
+              <td><code>x509: certificate signed by unknown authority</code></td>
+              <td><a href="#tls">CA interna e registry HTTP</a></td>
+            </tr>
+            <tr>
+              <td><code>Could not resolve host</code></td>
+              <td><a href="#dns">DNS, Netavark e aardvark-dns</a></td>
+            </tr>
+            <tr>
+              <td><code>Failed to start</code> di un servizio Quadlet</td>
+              <td><a href="#quadlet">Percorso, nome e <code>daemon-reload</code></a></td>
+            </tr>
+            <tr>
+              <td><code>database is locked</code> o storage incoerente</td>
+              <td><a href="#storage">Processi concorrenti e storage</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#userns">1. cannot clone: Operation not permitted</a></li>
+        <li><a href="#newuidmap">2. newuidmap: command not found</a></li>
+        <li><a href="#pasta">3. pasta: command not found</a></li>
+        <li><a href="#permessi">4. permission denied su un bind mount</a></li>
+        <li><a href="#nome-breve">5. short-name resolution enforced</a></li>
+        <li><a href="#socket">6. Cannot connect to Podman socket</a></li>
+        <li><a href="#machine">7. podman machine non parte</a></li>
+        <li><a href="#login">8. unauthorized: authentication required</a></li>
+        <li><a href="#tls">9. x509: certificate signed by unknown authority</a></li>
+        <li><a href="#dns">10. Could not resolve host</a></li>
+        <li><a href="#quadlet">11. Failed to start di un servizio Quadlet</a></li>
+        <li><a href="#storage">12. database is locked o storage incoerente</a></li>
+      </ul>
+
+      <h2 id="userns">1. cannot clone: Operation not permitted</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: cannot clone: Operation not
+        permitted</code>, oppure <code>Error: creating a new user namespace:
+        Operation not permitted</code>, gi&agrave; al primo comando rootless.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il kernel non permette i namespace utente non
+        privilegiati: limite <code>user.max_user_namespaces</code> a zero,
+        <code>kernel.unprivileged_userns_clone</code> disattivato su alcune
+        distribuzioni, oppure una restrizione AppArmor. In altri casi mancano o
+        si sovrappongono gli intervalli in <code>/etc/subuid</code> e
+        <code>/etc/subgid</code>.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>cat /proc/sys/user/max_user_namespaces
+sysctl kernel.unprivileged_userns_clone
+sysctl kernel.apparmor_restrict_unprivileged_userns
+grep "$USER" /etc/subuid /etc/subgid
+podman unshare cat /proc/self/uid_map</code></pre>
+      <p>
+        Se <code>max_user_namespaces</code> &egrave; <code>0</code> o
+        <code>unprivileged_userns_clone</code> vale <code>0</code>, il blocco
+        &egrave; nel kernel; se la mappatura &egrave; vuota, il problema sono
+        gli intervalli.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riattiva i namespace utente:
+          <code>sudo sysctl -w user.max_user_namespaces=15000</code> e, dove
+          esiste, <code>sudo sysctl -w kernel.unprivileged_userns_clone=1</code>;
+          rendi la modifica persistente in <code>/etc/sysctl.d/</code>.
+        </li>
+        <li>
+          Su Ubuntu recenti controlla
+          <code>kernel.apparmor_restrict_unprivileged_userns</code>: se &egrave;
+          a <code>1</code>, serve un profilo AppArmor che consenta a Podman i
+          namespace, non la disattivazione globale della sicurezza.
+        </li>
+        <li>
+          Se mancano gli intervalli, aggiungili con
+          <code>sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER"</code>,
+          poi apri una nuova sessione ed esegui
+          <code>podman system migrate</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>podman unshare id</code> stampa un ID
+        mappato e <code>podman run --rm docker.io/library/alpine echo ok</code>
+        completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Dentro un container esterno servono i
+        privilegi e i mount adatti: il rootless annidato non &egrave; sempre
+        supportato. In WSL 2 i namespace funzionano, ma vanno verificati con
+        <code>cat /proc/sys/user/max_user_namespaces</code>.
+      </p>
+
+      <h2 id="newuidmap">2. newuidmap: command not found</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: cannot set up namespace using
+        "/usr/bin/newuidmap": ... no such file or directory</code>, oppure
+        <code>newuidmap: write to uid_map failed: Operation not permitted</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Mancano gli helper che traducono gli ID tra
+        namespace e sistema, oppure hanno perso il bit setuid o le capability.
+        Un altro caso &egrave; la sovrapposizione degli intervalli tra utenti.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>command -v newuidmap newgidmap
+ls -l "$(command -v newuidmap)"
+grep -E "^(root|$USER):" /etc/subuid /etc/subgid
+podman unshare cat /proc/self/uid_map</code></pre>
+      <p>
+        L&rsquo;helper deve essere eseguibile da tutti e avere setuid root
+        (<code>-rwsr-xr-x</code>) oppure le capability
+        <code>cap_setuid</code> e <code>cap_setgid</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Su Debian e Ubuntu: <code>sudo apt install uidmap</code>; su Fedora e
+          RHEL: <code>sudo dnf install shadow-utils</code>; su Arch:
+          <code>sudo pacman -S shadow</code>.
+        </li>
+        <li>
+          Non impostare a mano i permessi se il pacchetto li gestisce: reinstalla
+          il pacchetto e verifica che il bit setuid sia tornato.
+        </li>
+        <li>
+          Se gli intervalli si sovrappongono, assegna a ciascun utente un blocco
+          distinto e riavvia la sessione.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>command -v newuidmap newgidmap</code>
+        stampa due percorsi e una prova rootless completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> L&rsquo;uso rootful non richiede gli helper.
+        In un container minimale possono mancare anche se Podman &egrave;
+        installato; verifica i privilegi del container, non solo il pacchetto.
+      </p>
+
+      <h2 id="pasta">3. pasta: command not found</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: pasta failed with exit code 1</code>,
+        <code>pasta: command not found</code>, oppure un container rootless che
+        parte ma non ha rete. A volte compare un errore su
+        <code>slirp4netns</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Podman 6 usa <code>pasta</code> per la rete
+        rootless, fornito dal pacchetto <code>passt</code>. Se manca e non
+        &egrave; configurato un ripiego, il namespace di rete non viene creato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>command -v pasta slirp4netns
+podman info --format '{{.Host.NetworkBackend}}'
+podman run --rm --network=pasta docker.io/library/alpine ip addr</code></pre>
+      <p>
+        Se <code>pasta</code> non compare, il pacchetto non &egrave; installato
+        o non &egrave; nel <code>PATH</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Installa <code>passt</code> con il package manager della
+          distribuzione: fornisce <code>pasta</code>.
+        </li>
+        <li>
+          Se non puoi installarlo, usa <code>slirp4netns</code> e imposta
+          <code>default_rootless_network_cmd = "slirp4netns"</code> in
+          <code>containers.conf</code>, oppure passa
+          <code>--network=slirp4netns</code>.
+        </li>
+        <li>
+          <code>--network=host</code> risolve una singola emergenza, ma non
+          &egrave; una configurazione stabile: elimina l&rsquo;isolamento di
+          rete.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>podman run --rm docker.io/library/alpine
+        wget -qO- https://example.com</code> restituisce l&rsquo;HTML e
+        <code>podman info</code> mostra il backend atteso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Il rootful usa Netavark con bridge, non
+        pasta. Una rete con nome creata in rootless richiede comunque un backend
+        che la supporti; verifica con <code>podman network ls</code>.
+      </p>
+
+      <h2 id="permessi">4. permission denied su un bind mount</h2>
+      <p>
+        <strong>Sintomo.</strong> Il container non riesce a leggere o scrivere
+        una directory montata, con <code>Permission denied</code>; il file
+        esiste sul host e i permessi sembrano corretti.
+      </p>
+      <p>
+        <strong>Causa.</strong> Nel rootless l&rsquo;UID del processo nel
+        container non corrisponde a quello dell&rsquo;utente sul host, la
+        directory non &egrave; accessibile, oppure SELinux nega il mount per un
+        contesto sbagliato. Su NFS si aggiunge il mapping di root.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>ls -ldn "$PWD"
+getenforce
+ls -Z "$PWD"
+podman run --rm -v "$PWD:/data:Z" docker.io/library/alpine ls -ln /data
+podman unshare cat /proc/self/uid_map</code></pre>
+      <p>
+        Confronta l&rsquo;UID mostrato dentro con quello del host: se non
+        coincidono, il problema &egrave; la mappatura, non i permessi POSIX.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Per far coincidere gli UID usa <code>--userns=keep-id</code>, cos&igrave;
+          il processo nel container gira con il tuo utente.
+        </li>
+        <li>
+          Su SELinux aggiungi <code>:z</code> per un volume condiviso tra
+          container o <code>:Z</code> per un volume privato: il secondo
+          rietichetta il contenuto.
+        </li>
+        <li>
+          Correggi owner e modalit&agrave; della directory sul host, evitando
+          <code>chmod 777</code> come soluzione permanente.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il container scrive un file e sul host
+        compare con l&rsquo;owner atteso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>:Z</code> cambia le etichette SELinux
+        della directory e pu&ograve; influire su altri container: non usarlo su
+        percorsi di sistema. L&rsquo;opzione <code>:U</code> forza il chown
+        ricorsivo e va usata solo su copie di dati.
+      </p>
+
+      <h2 id="nome-breve">5. short-name resolution enforced</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Error: short-name resolution enforced but
+        cannot prompt without a TTY</code>, oppure
+        <code>short-name "nginx" did not resolve to an alias</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Podman non indovina il registry per i nomi
+        brevi: in una shell interattiva pu&ograve; chiedere quale usare, in CI o
+        in uno script senza TTY non pu&ograve; e si ferma.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>grep unqualified-search-registries /etc/containers/registries.conf
+podman pull docker.io/library/nginx:alpine
+podman info --format '{{.Registries}}'</code></pre>
+      <p>
+        Se il riferimento completo funziona, il problema &egrave; solo la
+        risoluzione del nome breve.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Usa sempre il nome completo in comandi e Containerfile:
+          <code>docker.io/library/nginx:alpine</code>.
+        </li>
+        <li>
+          Oppure dichiara i registry di ricerca in
+          <code>/etc/containers/registries.conf</code>:
+          <code>unqualified-search-registries = ["docker.io"]</code>.
+        </li>
+        <li>
+          Per un singolo comando indica il transport:
+          <code>podman pull docker://nginx:alpine</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>podman pull nginx:alpine</code>
+        completa anche in uno script senza terminale.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In azienda i registry di ricerca possono
+        essere pi&ugrave; di uno e l&rsquo;ordine decide quale immagine vince.
+        Gli alias in <code>shortnames.conf</code> sono pi&ugrave; precisi ma
+        vanno mantenuti.
+      </p>
+
+      <h2 id="socket">6. Cannot connect to Podman socket</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Cannot connect to Podman. Please verify
+        your connection to the Linux system using podman system connection
+        list</code>, oppure <code>Cannot connect to Podman socket</code>;
+        strumenti come Compose o un client API non riescono a parlare con
+        Podman.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il socket non &egrave; attivo, <code>DOCKER_HOST</code>
+        punta al percorso sbagliato, la macchina &egrave; ferma, oppure si
+        mescolano socket rootless e rootful.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>podman info
+systemctl --user status podman.socket
+systemctl status podman.socket
+podman system connection list
+echo "$DOCKER_HOST"</code></pre>
+      <p>
+        Il socket rootless sta in
+        <code>$XDG_RUNTIME_DIR/podman/podman.sock</code>; quello rootful in
+        <code>/run/podman/podman.sock</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Attiva il socket giusto:
+          <code>systemctl --user enable --now podman.socket</code> per il
+          rootless, <code>sudo systemctl enable --now podman.socket</code> per
+          il rootful.
+        </li>
+        <li>
+          Imposta <code>DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock</code>
+          e riapri il terminale.
+        </li>
+        <li>
+          Su Windows e macOS avvia la macchina con
+          <code>podman machine start</code> e controlla
+          <code>podman system connection list</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>curl --unix-socket "$XDG_RUNTIME_DIR/podman/podman.sock" http://localhost/version</code>
+        risponde e <code>podman info</code> non chiede connessioni.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Chi accede al socket ha i privilegi
+        dell&rsquo;utente che lo possiede: non esporlo su TCP senza TLS. Podman
+        Desktop pu&ograve; gestire la connessione al posto tuo; in quel caso
+        segui la sua configurazione invece di forzare <code>DOCKER_HOST</code>.
+      </p>
+
+      <h2 id="machine">7. podman machine non parte</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>podman machine start</code> fallisce su
+        Windows o macOS, oppure Podman Desktop resta in attesa; a volte compare
+        <code>Cannot connect to Podman socket</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> WSL troppo vecchio, virtualizzazione disattivata
+        nel BIOS/UEFI, Hyper-V in conflitto con un altro hypervisor, VM in stato
+        inconsistente o disco pieno. Podman 6 non supporta pi&ugrave; Windows 10
+        e i Mac Intel.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>podman machine list
+podman machine inspect
+wsl --status
+wsl --version
+podman machine ssh</code></pre>
+      <p>
+        <code>podman machine inspect</code> mostra provider, stato e risorse;
+        se la VM non risponde, <code>ssh</code> non apre la shell.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Aggiorna WSL con <code>wsl --update</code> (serve almeno la 2.5.1),
+          poi <code>wsl --shutdown</code> e riavvia la macchina.
+        </li>
+        <li>
+          Verifica che la virtualizzazione sia attiva e che Hyper-V non sia in
+          conflitto con un altro hypervisor; su Windows Home serve il provider
+          WSL.
+        </li>
+        <li>
+          Se la VM &egrave; corrotta, esporta ci&ograve; che ti serve e ricreala:
+          <code>podman machine rm</code>, poi
+          <code>podman machine init --now</code>.
+        </li>
+        <li>
+          Controlla lo spazio su disco: la macchina non parte se non pu&ograve;
+          scrivere il proprio disco.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>podman machine list</code> mostra la
+        macchina in esecuzione e <code>podman info</code> risponde.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>podman machine os update</code> non
+        &egrave; supportato con il provider <code>wsl</code>. Su macOS Apple
+        Silicon il provider predefinito &egrave; la virtualizzazione nativa; su
+        Windows Pro ed Enterprise puoi preparare Hyper-V con
+        <code>podman system hyperv-prep</code>.
+      </p>
+
+      <h2 id="login">8. unauthorized: authentication required</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>unauthorized: authentication
+        required</code>, <code>denied: requested access to the resource is
+        denied</code>, oppure un pull o push rifiutato con
+        <code>401 Unauthorized</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Podman non vede le credenziali, il token
+        &egrave; scaduto, l&rsquo;account non ha accesso al repository, oppure
+        hai fatto <code>docker login</code> e presumevi che valesse anche per
+        Podman. I file di autenticazione sono separati.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>podman login --get-login quay.io
+podman login quay.io
+echo "$REGISTRY_AUTH_FILE"
+ls -l "${XDG_RUNTIME_DIR}/containers/auth.json"</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Accedi con Podman: <code>podman login quay.io</code>, usando
+          <code>--password-stdin</code> negli script.
+        </li>
+        <li>
+          In CI punta a un file dedicato:
+          <code>export REGISTRY_AUTH_FILE="$PWD/auth.json"</code> e monta il
+          segreto solo nel passo che ne ha bisogno.
+        </li>
+        <li>
+          Verifica che il token abbia il permesso di scrittura sul repository,
+          non solo di lettura, e che l&rsquo;account sia quello giusto.
+        </li>
+        <li>
+          Dopo un cambio di account esci e rientra:
+          <code>podman logout quay.io</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>podman login --get-login quay.io</code>
+        stampa l&rsquo;utente e il pull completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Non copiare <code>auth.json</code> nel
+        repository. Un registry con autenticazione a due fattori richiede un
+        token applicativo, non la password dell&rsquo;account.
+      </p>
+
+      <h2 id="tls">9. x509: certificate signed by unknown authority</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>x509: certificate signed by unknown
+        authority</code>, <code>tls: failed to verify certificate</code> oppure
+        <code>http: server gave HTTP response to HTTPS client</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il registry usa un certificato firmato da una CA
+        interna non presente nel trust store, oppure &egrave; raggiungibile solo
+        in HTTP. Anche un proxy che intercetta TLS produce lo stesso errore.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>curl -v https://registry.esempio.it/v2/
+openssl s_client -connect registry.esempio.it:443 -showcerts
+podman info --format '{{.Registries}}'</code></pre>
+      <p>
+        Se <code>curl</code> e <code>openssl</code> falliscono allo stesso modo,
+        il problema &egrave; del certificato o della rete, non di Podman.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Copia la CA interna in
+          <code>/etc/containers/certs.d/registry.esempio.it/ca.crt</code>;
+          per il solo utente usa
+          <code>~/.config/containers/certs.d/registry.esempio.it/ca.crt</code>.
+        </li>
+        <li>
+          Se il registry &egrave; davvero HTTP, dichiaralo in
+          <code>registries.conf</code> come <code>insecure = true</code> per
+          quel dominio, oppure usa <code>--tls-verify=false</code> solo per una
+          prova.
+        </li>
+        <li>
+          Con un proxy aziendale configura <code>HTTPS_PROXY</code> e la CA del
+          proxy.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>podman pull</code> dal registry
+        completa senza errori di certificato.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Disattivare la verifica TLS in modo
+        permanente apre la porta a un attacco man-in-the-middle: usalo solo in
+        una rete di test. Un orologio sbagliato fa sembrare scaduto un
+        certificato valido.
+      </p>
+
+      <h2 id="dns">10. Could not resolve host</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Could not resolve host: esempio.com</code>,
+        <code>Temporary failure in name resolution</code> oppure
+        <code>lookup ... no such host</code> dentro un container.
+      </p>
+      <p>
+        <strong>Causa.</strong> <code>aardvark-dns</code> manca o non risponde,
+        il container non &egrave; sulla rete giusta, il resolver del host non
+        funziona, oppure &egrave; stato passato <code>--dns=none</code>.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>podman network inspect podman
+podman run --rm docker.io/library/alpine cat /etc/resolv.conf
+podman run --rm --dns 1.1.1.1 docker.io/library/alpine nslookup example.com
+getent hosts example.com</code></pre>
+      <p>
+        Se il resolver pubblico funziona e quello predefinito no, il problema
+        &egrave; nella configurazione DNS della rete o del container.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Installa o aggiorna <code>aardvark-dns</code> e Netavark, poi ricrea
+          la rete con <code>podman network rm</code> e
+          <code>podman network create</code>.
+        </li>
+        <li>
+          Passa un resolver esplicito con <code>--dns 1.1.1.1</code> per capire
+          se il problema &egrave; solo il DNS predefinito.
+        </li>
+        <li>
+          Verifica la connettivit&agrave; del host e l&rsquo;eventuale VPN: un
+          container non pu&ograve; risolvere ci&ograve; che il host non vede.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong>
+        <code>podman run --rm docker.io/library/alpine nslookup example.com</code>
+        risolve e il container raggiunge la destinazione.
+      </p>
+      <p>
+        <strong>Varianti.</strong> I container sulla stessa rete si risolvono
+        per nome solo con Netavark e aardvark-dns. Con
+        <code>--network=host</code> usano il resolver del host e non quello
+        della rete Podman.
+      </p>
+
+      <h2 id="quadlet">11. Failed to start di un servizio Quadlet</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>Failed to start web.service: Unit
+        web.service not found</code>, <code>Job for web.service failed</code>,
+        oppure il container non parte al boot.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il file &egrave; nella directory sbagliata o ha
+        l&rsquo;estensione sbagliata, manca <code>daemon-reload</code>, la
+        sezione <code>[Install]</code> non &egrave; valida, il generatore ha
+        trovato un errore di sintassi o l&rsquo;utente non ha il linger attivo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>ls ~/.config/containers/systemd/
+systemctl --user daemon-reload
+systemctl --user status web.service
+systemctl --user cat web.service
+journalctl --user -u web.service -b</code></pre>
+      <p>
+        <code>systemctl --user cat</code> mostra l&rsquo;unit&agrave; generata:
+        se &egrave; vuota o assente, Quadlet non ha letto il file. Il journal
+        riporta l&rsquo;errore del generatore o del container.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Metti il file in <code>~/.config/containers/systemd/</code> con
+          estensione <code>.container</code>, oppure in
+          <code>/etc/containers/systemd/</code> per il rootful.
+        </li>
+        <li>
+          Dopo ogni modifica esegui
+          <code>systemctl --user daemon-reload</code>, poi
+          <code>systemctl --user enable --now web.service</code>.
+        </li>
+        <li>
+          Controlla la sezione <code>[Install]</code>:
+          <code>WantedBy=default.target</code> per l&rsquo;utente,
+          <code>multi-user.target</code> per il rootful.
+        </li>
+        <li>
+          Se il servizio deve partire senza login, abilita il linger:
+          <code>loginctl enable-linger "$USER"</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>systemctl --user status web.service</code>
+        &egrave; <code>active</code> e il container compare in
+        <code>podman ps</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Quadlet genera le unit&agrave; all&rsquo;avvio
+        e al <code>daemon-reload</code>: modificare il file senza ricaricare non
+        cambia nulla. Per l&rsquo;auto-update serve un riferimento completo
+        dell&rsquo;immagine e il timer dedicato.
+      </p>
+
+      <h2 id="storage">12. database is locked o storage incoerente</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>database is locked</code>,
+        <code>Error: ... database ... locked</code>, <code>layer not known</code>
+        oppure <code>Error: creating container storage: ... file exists</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Pi&ugrave; processi Podman accedono allo stesso
+        storage, un&rsquo;operazione &egrave; stata interrotta, si mescolano
+        rootless e rootful, oppure lo storage sta su un file system di rete non
+        adatto.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>podman info
+podman system df
+podman system check
+ps aux | grep podman</code></pre>
+      <p>
+        <code>system check</code> segnala incoerenze; <code>system df</code>
+        dice se lo spazio &egrave; finito. Cerca altri processi Podman o
+        container che stanno ancora scrivendo.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Ferma container e processi Podman concorrenti, poi riprova: un solo
+          processo alla volta deve usare lo storage.
+        </li>
+        <li>
+          Esegui <code>podman system check</code>; se propone una riparazione,
+          valuta <code>--repair</code> dopo aver esportato i dati importanti.
+        </li>
+        <li>
+          Tieni lo storage su un disco locale, non su NFS o una condivisione di
+          rete.
+        </li>
+        <li>
+          <code>podman system reset</code> elimina immagini, container e volumi:
+          usalo solo come ultima risorsa, dopo un backup.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>podman info</code> risponde,
+        <code>podman images</code> elenca le immagini e
+        <code>podman run --rm docker.io/library/alpine true</code> completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Root e utente normale hanno storage separati:
+        un&rsquo;immagine creata con <code>sudo</code> non &egrave; visibile
+        senza <code>sudo</code>. Se hai pi&ugrave; utenti sullo stesso host,
+        ognuno ha il proprio storage rootless.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata all&rsquo;8 dicembre 2026 su Podman 6, con
+        la versione documentata <code>6.1.4</code> (12 ottobre 2026). Messaggi
+        e opzioni cambiano tra versioni e distribuzioni: controlla la tua con
+        <code>podman version</code> e <code>podman info</code>, e prova in un
+        ambiente di test prima di cambiare storage, rete o permessi.
+      </p>
+      <ul>
+        <li><a href="https://docs.podman.io/en/latest/markdown/podman-troubleshooting.1.html" target="_blank" rel="noopener">Podman Docs &mdash; Troubleshooting</a></li>
+        <li><a href="https://docs.podman.io/en/latest/markdown/podman-info.1.html" target="_blank" rel="noopener">Podman Docs &mdash; podman info</a></li>
+        <li><a href="https://docs.podman.io/en/latest/markdown/podman-system-check.1.html" target="_blank" rel="noopener">Podman Docs &mdash; podman system check</a></li>
+        <li><a href="https://docs.podman.io/en/latest/markdown/podman-machine.1.html" target="_blank" rel="noopener">Podman Docs &mdash; podman machine</a></li>
+        <li><a href="https://github.com/containers/container-selinux" target="_blank" rel="noopener">container-selinux</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani vedi
+        <a href="index.html#comandi">la tab Comandi</a>; per la configurazione,
+        <a href="index.html#configurazione">Configurazione</a>. Per costruire le
+        immagini, <a href="../buildah/index.html">Buildah</a>; per i container
+        gestiti da Docker, <a href="../docker/index.html">Docker</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione Podman</span>
+        <span class="footer-right">
+          <span>Versione documentata: <code>6.1.4</code></span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>

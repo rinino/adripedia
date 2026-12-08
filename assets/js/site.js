@@ -114,6 +114,7 @@
                 { text: "Panoramica", href: "informatica/podman/index.html#panoramica" },
                 { text: "Installazione", href: "informatica/podman/index.html#installazione" },
                 { text: "Comandi", href: "informatica/podman/index.html#comandi" },
+                { text: "Troubleshooting", href: "informatica/podman/troubleshooting.html" },
                 { text: "Configurazione", href: "informatica/podman/index.html#configurazione" },
                 { text: "Approfondimenti", href: "informatica/podman/index.html#approfondimenti" }
               ]
