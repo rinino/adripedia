@@ -61,7 +61,8 @@ adripedia/
 │  │  ├─ index.html           # pagina unica a tab: panoramica, installazione, comandi, approfondimenti
 │  │  └─ troubleshooting.html # dodici errori frequenti: servizio, join, nodi, flannel, registry, etcd, token, ingress, pulizia
 │  ├─ k9s/                    # sezione k9s
-│  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, configurazione, approfondimenti
+│  │  ├─ index.html           # pagina unica a tab: panoramica, installazione, comandi, configurazione, approfondimenti
+│  │  └─ troubleshooting.html # dodici errori frequenti: comando, colori, connessione, RBAC, editor, metriche, clipboard, plugin, port-forward
 │  ├─ helm/                   # sezione Helm
 │  │  ├─ index.html           # pagina unica a tab: panoramica, installazione, comandi, chart e template, sicurezza
 │  │  └─ troubleshooting.html # dodici errori frequenti: release, ownership, schema, hook, CRD, RBAC, OCI
@@ -199,7 +200,7 @@ tabella di troubleshooting rimandano ai paragrafi collegati.
 Le sezioni con molti errori ricorrenti hanno una pagina dedicata,
 `troubleshooting.html`, accanto a `index.html`. La prima è stata Docker
 (`informatica/docker/troubleshooting.html`); la stessa struttura vale per Linux,
-Git, WSL, OpenCode, Buildah, Helm, Podman, Kubernetes e k3s.
+Git, WSL, OpenCode, Buildah, Helm, Podman, Kubernetes, k3s e k9s.
 
 - Ogni caso è un `<h2>` con il messaggio d'errore nel titolo, così si trova con
   Ctrl+F e con i motori di ricerca.

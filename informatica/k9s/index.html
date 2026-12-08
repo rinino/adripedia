@@ -715,19 +715,29 @@ tail -f /tmp/k9s.log</code></pre>
           </figure>
 
           <h2>Problemi comuni</h2>
+          <p>
+            I sintomi che tornano pi&ugrave; spesso. Per il caso completo, con
+            sintomo, causa, diagnosi, soluzione e verifica, apri
+            <a href="troubleshooting.html">Troubleshooting k9s</a>.
+          </p>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>Sintomo</th><th>Causa probabile</th><th>Rimedio</th></tr>
+                <tr><th>Sintomo</th><th>Caso</th></tr>
               </thead>
               <tbody>
-                <tr><td>Colori strani o caratteri illeggibili</td><td>Il terminale non &egrave; a 256 colori.</td><td>Imposta <code>TERM=xterm-256color</code> e riapri il terminale.</td></tr>
-                <tr><td>Nessuna risorsa o connessione fallita</td><td><code>kubeconfig</code> assente o contesto sbagliato.</td><td>Controlla <code>kubectl config current-context</code> e <code>kubectl get pods</code>.</td></tr>
-                <tr><td>Errore <em>forbidden</em></td><td>RBAC insufficiente per l'utente.</td><td>Verifica con <code>kubectl auth can-i</code> e correggi i ruoli.</td></tr>
-                <tr><td><kbd>e</kbd> non apre l'editor</td><td><code>EDITOR</code> e <code>KUBE_EDITOR</code> non impostati.</td><td>Esporta <code>KUBE_EDITOR</code> con l'editor preferito.</td></tr>
-                <tr><td>Metriche assenti</td><td><code>metrics-server</code> non installato o non raggiungibile.</td><td>Installa metrics-server e verifica con <code>kubectl top pods</code>.</td></tr>
-                <tr><td>Comandi di modifica disabilitati</td><td>Modalit&agrave; sola lettura attiva.</td><td>Rimuovi <code>--readonly</code> o <code>readOnly: true</code>.</td></tr>
-                <tr><td>Copia negli appunti non funziona</td><td>Nessuna utility di clipboard o terminale senza OSC52.</td><td>Imposta <code>K9S_CLIPBOARD</code> su <code>native</code> o <code>osc52</code>.</td></tr>
+                <tr><td><code>k9s: command not found</code></td><td><a href="troubleshooting.html#comando">Installazione e PATH</a></td></tr>
+                <tr><td>Colori strani o caratteri illeggibili</td><td><a href="troubleshooting.html#colori">Terminale, font e skin</a></td></tr>
+                <tr><td><code>Unable to connect to the server</code></td><td><a href="troubleshooting.html#connessione">Kubeconfig e contesto</a></td></tr>
+                <tr><td>Errore <code>forbidden</code></td><td><a href="troubleshooting.html#rbac">RBAC dell&rsquo;identit&agrave;</a></td></tr>
+                <tr><td><kbd>e</kbd> non apre l&rsquo;editor</td><td><a href="troubleshooting.html#editor">EDITOR e KUBE_EDITOR</a></td></tr>
+                <tr><td>Metriche assenti o <code>n/a</code></td><td><a href="troubleshooting.html#metriche">Metrics Server</a></td></tr>
+                <tr><td>Comandi di modifica disabilitati</td><td><a href="troubleshooting.html#readonly">Modalit&agrave; sola lettura</a></td></tr>
+                <tr><td>Copia negli appunti non funziona</td><td><a href="troubleshooting.html#clipboard">Clipboard e OSC52</a></td></tr>
+                <tr><td>Configurazione ignorata</td><td><a href="troubleshooting.html#config">Percorso e YAML</a></td></tr>
+                <tr><td>Plugin, alias o hotkey non compaiono</td><td><a href="troubleshooting.html#plugin">File, scopes e conflitti</a></td></tr>
+                <tr><td><kbd>s</kbd> non apre la shell sul nodo</td><td><a href="troubleshooting.html#node-shell">Feature gate e immagine</a></td></tr>
+                <tr><td>Port-forward non parte</td><td><a href="troubleshooting.html#port-forward">Porte, RBAC e websocket</a></td></tr>
               </tbody>
             </table>
           </div>

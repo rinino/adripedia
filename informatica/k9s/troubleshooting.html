@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting k9s: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting k9s: dodici casi su comando, colori, connessione, RBAC, editor, metriche, sola lettura, clipboard, configurazione, plugin e port-forward.">
+  <link rel="canonical" href="https://adripedia.it/informatica/k9s/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/k9s/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; k9s</p>
+      <h1>Troubleshooting k9s</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso con k9s, dal comando che
+        non si trova al terminale illeggibile, dalla connessione al cluster fino
+        a plugin, node shell e port-forward.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. k9s usa lo stesso <code>kubeconfig</code> di
+        <code>kubectl</code>: se un comando funziona l&igrave; e non nella UI, il
+        problema &egrave; quasi sempre di configurazione o permessi. Cerca con la
+        casella qui sotto o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: command not found, TERM, kubeconfig, forbidden, EDITOR, metrics, clipboard, plugin&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        Questi comandi dicono quale versione stai usando, dove k9s legge la
+        configurazione, quale contesto vede e se il cluster risponde. Sono il
+        punto di partenza di quasi ogni diagnosi.
+      </p>
+      <pre><code>k9s version
+k9s info
+kubectl config current-context
+kubectl get pods -A</code></pre>
+      <p>
+        Se <code>kubectl get pods</code> fallisce, k9s non pu&ograve; fare
+        meglio: risolvi prima l&rsquo;accesso al cluster, poi torna alla UI.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>k9s: command not found</code></td>
+              <td><a href="#comando">Installazione e PATH</a></td>
+            </tr>
+            <tr>
+              <td>Colori strani o caratteri illeggibili</td>
+              <td><a href="#colori">Terminale, font e skin</a></td>
+            </tr>
+            <tr>
+              <td><code>Unable to connect to the server</code></td>
+              <td><a href="#connessione">Kubeconfig e contesto</a></td>
+            </tr>
+            <tr>
+              <td>Errore <code>forbidden</code></td>
+              <td><a href="#rbac">RBAC dell&rsquo;identit&agrave;</a></td>
+            </tr>
+            <tr>
+              <td><kbd>e</kbd> non apre l&rsquo;editor</td>
+              <td><a href="#editor">EDITOR e KUBE_EDITOR</a></td>
+            </tr>
+            <tr>
+              <td>Metriche assenti o <code>n/a</code></td>
+              <td><a href="#metriche">Metrics Server</a></td>
+            </tr>
+            <tr>
+              <td>Comandi di modifica disabilitati</td>
+              <td><a href="#readonly">Modalit&agrave; sola lettura</a></td>
+            </tr>
+            <tr>
+              <td>Copia negli appunti non funziona</td>
+              <td><a href="#clipboard">Clipboard e OSC52</a></td>
+            </tr>
+            <tr>
+              <td>Configurazione ignorata</td>
+              <td><a href="#config">Percorso e YAML</a></td>
+            </tr>
+            <tr>
+              <td>Plugin, alias o hotkey non compaiono</td>
+              <td><a href="#plugin">File, scopes e conflitti</a></td>
+            </tr>
+            <tr>
+              <td><kbd>s</kbd> non apre la shell sul nodo</td>
+              <td><a href="#node-shell">Feature gate e immagine</a></td>
+            </tr>
+            <tr>
+              <td>Port-forward non parte</td>
+              <td><a href="#port-forward">Porte, RBAC e websocket</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#comando">1. k9s: command not found</a></li>
+        <li><a href="#colori">2. Colori strani o caratteri illeggibili</a></li>
+        <li><a href="#connessione">3. Unable to connect to the server</a></li>
+        <li><a href="#rbac">4. Errore forbidden</a></li>
+        <li><a href="#editor">5. e non apre l&rsquo;editor</a></li>
+        <li><a href="#metriche">6. Metriche assenti o n/a</a></li>
+        <li><a href="#readonly">7. Comandi di modifica disabilitati</a></li>
+        <li><a href="#clipboard">8. Copia negli appunti non funziona</a></li>
+        <li><a href="#config">9. Configurazione ignorata</a></li>
+        <li><a href="#plugin">10. Plugin, alias o hotkey non compaiono</a></li>
+        <li><a href="#node-shell">11. s non apre la shell sul nodo</a></li>
+        <li><a href="#port-forward">12. Port-forward non parte</a></li>
+      </ul>
+
+      <h2 id="comando">1. k9s: command not found</h2>
+      <p>
+        <strong>Sintomo.</strong> Dopo l&rsquo;installazione la shell risponde
+        <code>k9s: command not found</code> o
+        <code>'k9s' is not recognized as an internal or external command</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il binario non &egrave; nel <code>PATH</code>, il
+        terminale &egrave; stato aperto prima dell&rsquo;installazione, oppure il
+        gestore di pacchetti ha installato una versione diversa da quella
+        attesa.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>k9s version
+command -v k9s
+where k9s
+echo $PATH</code></pre>
+      <p>
+        Su Windows usa <code>where k9s</code>; su PowerShell controlla anche
+        <code>Get-Command k9s</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Apri un nuovo terminale dopo l&rsquo;installazione, cos&igrave; il
+          <code>PATH</code> viene ricaricato.
+        </li>
+        <li>
+          Reinstalla con il gestore giusto:
+          <code>winget install k9s</code>,
+          <code>scoop install k9s</code> o
+          <code>brew install derailed/k9s/k9s</code>.
+        </li>
+        <li>
+          Se hai scaricato il binario a mano, spostalo in una directory del
+          <code>PATH</code> e rendilo eseguibile.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>k9s version</code> stampa la versione e
+        <code>k9s info</code> mostra i percorsi di configurazione.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In un container il binario pu&ograve; essere
+        presente solo nell&rsquo;immagine ufficiale:
+        <code>docker run --rm -it -v ~/.kube/config:/root/.kube/config derailed/k9s</code>.
+      </p>
+
+      <h2 id="colori">2. Colori strani o caratteri illeggibili</h2>
+      <p>
+        <strong>Sintomo.</strong> L&rsquo;interfaccia appare in bianco e nero,
+        con blocchi al posto delle icone, sfondo illeggibile o caratteri
+        corrotti.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il terminale non dichiara 256 colori, il font non
+        contiene le icone Nerd Font, la skin non contrasta con lo sfondo, oppure
+        il terminale non supporta i caratteri Unicode usati da k9s.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>echo $TERM
+tput colors
+k9s info
+k9s --headless</code></pre>
+      <p>
+        <code>tput colors</code> deve restituire almeno <code>256</code>. Con
+        <code>--headless</code> k9s non usa l&rsquo;interfaccia a schermo
+        intero, utile per capire se il problema &egrave; del terminale.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Imposta <code>TERM=xterm-256color</code> e riapri il terminale.
+        </li>
+        <li>
+          Installa un font con le icone, per esempio una Nerd Font, e selezionalo
+          nel terminale; in alternativa disabilita le icone con
+          <code>ui.noIcons: true</code>.
+        </li>
+        <li>
+          Scegli una skin leggibile con <code>ui.skin</code> o
+          <code>K9S_SKIN</code>, e usa <code>ui.invert</code> se lo sfondo
+          &egrave; chiaro.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> L&rsquo;interfaccia mostra colori e caratteri
+        corretti, senza simboli mancanti.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In tmux o screen controlla che il terminale
+        esterno e quello interno dichiarino gli stessi colori. Via SSH il
+        <code>TERM</code> locale pu&ograve; non arrivare al server.
+      </p>
+
+      <h2 id="connessione">3. Unable to connect to the server</h2>
+      <p>
+        <strong>Sintomo.</strong> k9s mostra
+        <code>Unable to connect to the server</code>,
+        <code>connection refused</code> o una schermata senza risorse; il
+        messaggio cita l&rsquo;indirizzo del cluster o un timeout.
+      </p>
+      <p>
+        <strong>Causa.</strong> <code>kubeconfig</code> assente o con il
+        contesto sbagliato, cluster spento, VPN non connessa, certificato
+        scaduto, proxy non configurato o percorso del file sbagliato.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl config current-context
+kubectl config view --minify
+kubectl cluster-info
+kubectl get pods
+k9s --context &lt;contesto&gt;</code></pre>
+      <p>
+        Se <code>kubectl</code> fallisce allo stesso modo, k9s non c&rsquo;entra:
+        il problema &egrave; nell&rsquo;accesso al cluster.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Seleziona il contesto giusto con
+          <code>kubectl config use-context</code> o avvia k9s con
+          <code>--context</code>.
+        </li>
+        <li>
+          Imposta <code>KUBECONFIG</code> sul file corretto e verifica che il
+          percorso non contenga variabili non espanse.
+        </li>
+        <li>
+          Per un cluster gestito rigenera le credenziali con il comando del
+          provider; se c&rsquo;&egrave; una VPN, connettila prima di avviare k9s.
+        </li>
+        <li>
+          Se il certificato &egrave; scaduto, rinnovalo: non disattivare la
+          verifica TLS per aggirare l&rsquo;errore.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl get pods</code> risponde e k9s
+        mostra le risorse del contesto atteso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> k9s rispetta <code>KUBECONFIG</code> e i
+        contesti multipli; in CI o dentro un container il file va montato in una
+        posizione leggibile. Un proxy aziendale va configurato anche per
+        <code>kubectl</code>.
+      </p>
+
+      <h2 id="rbac">4. Errore forbidden</h2>
+      <p>
+        <strong>Sintomo.</strong> Aprendo una vista o eseguendo un&rsquo;azione
+        compare <code>forbidden</code>, con
+        <code>User &quot;&lt;utente&gt;&quot; cannot ... resource &quot;&lt;risorsa&gt;&quot;</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;identit&agrave; del <code>kubeconfig</code>
+        non ha i permessi RBAC necessari, oppure il namespace o il cluster sono
+        diversi da quelli previsti.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl auth can-i list pods -n &lt;namespace&gt;
+kubectl auth can-i --list -n &lt;namespace&gt;
+kubectl config view --minify --output jsonpath='{.users[0].name}'
+kubectl get rolebindings,clusterrolebindings -A | grep &lt;nome&gt;</code></pre>
+      <p>
+        Con le viste RBAC di k9s puoi vedere ruoli e binding, ma la verifica
+        definitiva resta <code>kubectl auth can-i</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Concedi il minimo necessario con un Role e un RoleBinding nel
+          namespace, o un ClusterRole per le risorse cluster-scoped.
+        </li>
+        <li>
+          Se usi un ServiceAccount, avvia k9s con il kubeconfig o il token
+          dell&rsquo;identit&agrave; giusta.
+        </li>
+        <li>
+          In sola lettura molte azioni sono comunque bloccate: controlla anche
+          il caso 7.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl auth can-i</code> risponde
+        <code>yes</code> e la vista di k9s si popola.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un errore <code>forbidden</code> solo su
+        alcune risorse &egrave; normale con permessi granulari; k9s mostra ci&ograve;
+        che l&rsquo;utente pu&ograve; vedere. L&rsquo;impersonazione richiede a
+        sua volta il permesso di impersonare.
+      </p>
+
+      <h2 id="editor">5. e non apre l&rsquo;editor</h2>
+      <p>
+        <strong>Sintomo.</strong> Premendo <kbd>e</kbd> su una risorsa k9s
+        mostra un errore, non apre nulla o apre un editor diverso da quello
+        atteso.
+      </p>
+      <p>
+        <strong>Causa.</strong> <code>EDITOR</code> e <code>KUBE_EDITOR</code>
+        non sono impostati, puntano a un comando inesistente o a un editor che
+        non funziona in un terminale a schermo intero.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>echo $EDITOR
+echo $KUBE_EDITOR
+command -v vi
+command -v nano
+k9s info</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Esporta un editor disponibile, per esempio
+          <code>export EDITOR=vim</code> o
+          <code>export KUBE_EDITOR=nano</code>, e riavvia k9s.
+        </li>
+        <li>
+          Su Windows imposta una variabile utente con
+          <code>setx EDITOR notepad</code> e apri un nuovo terminale.
+        </li>
+        <li>
+          Se l&rsquo;editor si apre ma il file non si salva, controlla i permessi
+          RBAC di <code>update</code> sulla risorsa.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <kbd>e</kbd> apre l&rsquo;editor scelto e il
+        salvataggio aggiorna la risorsa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> In sola lettura la modifica &egrave;
+        disabilitata: sbloccala solo se hai i permessi. Un editor grafico non
+        funziona nella UI a schermo intero; usa un editor da terminale.
+      </p>
+
+      <h2 id="metriche">6. Metriche assenti o n/a</h2>
+      <p>
+        <strong>Sintomo.</strong> Le colonne CPU e memoria mostrano
+        <code>n/a</code>, <code>-</code> o restano vuote; anche
+        <code>kubectl top</code> non risponde.
+      </p>
+      <p>
+        <strong>Causa.</strong> Metrics Server non &egrave; installato, non
+        &egrave; pronto, non riesce a leggere i nodi o il cluster non espone le
+        metriche delle risorse.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl top pods -A
+kubectl get apiservices v1beta1.metrics.k8s.io
+kubectl get pods -n kube-system | grep metrics-server
+kubectl logs -n kube-system deployment/metrics-server</code></pre>
+      <p>
+        Se <code>kubectl top</code> fallisce, il problema &egrave; nel Metrics
+        Server, non in k9s.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Installa o riavvia Metrics Server e verifica che i suoi Pod siano
+          <code>Running</code>.
+        </li>
+        <li>
+          Controlla i log per errori TLS verso il kubelet e, se serve, configura
+          il flag del certificato previsto dal tuo cluster.
+        </li>
+        <li>
+          Attendi qualche minuto: le metriche vengono aggregate periodicamente e
+          non sono istantanee.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl top pods</code> restituisce
+        valori e k9s mostra CPU e memoria.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su cluster gestiti Metrics Server pu&ograve;
+        essere sostituito da un componente del provider. Le metriche mancano
+        anche per i Pod appena creati, finch&eacute; non vengono campionati.
+      </p>
+
+      <h2 id="readonly">7. Comandi di modifica disabilitati</h2>
+      <p>
+        <strong>Sintomo.</strong> I tasti per eliminare, modificare o killare una
+        risorsa non fanno nulla, oppure k9s mostra un messaggio di sola lettura.
+      </p>
+      <p>
+        <strong>Causa.</strong> k9s &egrave; stato avviato con
+        <code>--readonly</code> o <code>config.yaml</code> contiene
+        <code>readOnly: true</code>; in alternativa i plugin
+        <code>dangerous</code> sono disattivati.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>k9s info
+grep -n 'readOnly' ~/.config/k9s/config.yaml
+ps aux | grep k9s</code></pre>
+      <p>
+        Su Windows il file sta in <code>%LOCALAPPDATA%\k9s\config.yaml</code>.
+        <code>k9s info</code> mostra il percorso effettivo.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riavvia k9s senza <code>--readonly</code> se sei autorizzato a
+          modificare.
+        </li>
+        <li>
+          Imposta <code>readOnly: false</code> in <code>config.yaml</code>, oppure
+          rimuovi l&rsquo;impostazione.
+        </li>
+        <li>
+          Per i plugin, togli <code>dangerous: true</code> solo se il comando
+          &egrave; sicuro e il cluster lo consente.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> I comandi di modifica tornano disponibili e
+        l&rsquo;indicatore di sola lettura sparisce.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Anche i permessi RBAC possono impedire le
+        modifiche: in quel caso il caso 4 &egrave; la causa vera. Su cluster
+        condivisi la sola lettura &egrave; una scelta consigliata, non un
+        difetto.
+      </p>
+
+      <h2 id="clipboard">8. Copia negli appunti non funziona</h2>
+      <p>
+        <strong>Sintomo.</strong> Il comando di copia in k9s non mette nulla
+        negli appunti, oppure funziona solo in locale e non via SSH.
+      </p>
+      <p>
+        <strong>Causa.</strong> Manca una utility di clipboard, il terminale non
+        supporta OSC52, la modalit&agrave; &egrave; impostata su
+        <code>native</code> in un ambiente remoto o il limite di dimensione
+        tronca il testo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>echo $K9S_CLIPBOARD
+echo $K9S_OSC52_MAX
+command -v xclip
+command -v wl-copy</code></pre>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          In locale imposta <code>K9S_CLIPBOARD=native</code> e installa
+          <code>xclip</code> o <code>wl-copy</code> a seconda del server grafico.
+        </li>
+        <li>
+          Via SSH o dentro tmux usa <code>K9S_CLIPBOARD=osc52</code>, se il
+          terminale supporta OSC52.
+        </li>
+        <li>
+          Se il testo viene troncato, alza <code>K9S_OSC52_MAX</code> o copia
+          porzioni pi&ugrave; piccole.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Copiando un nome di risorsa, il contenuto
+        compare negli appunti del sistema locale.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>auto</code> prova a scegliere il metodo
+        migliore, ma non tutti i terminali lo supportano. In un container la
+        clipboard nativa non &egrave; disponibile: usa OSC52 o copia dal log.
+      </p>
+
+      <h2 id="config">9. Configurazione ignorata</h2>
+      <p>
+        <strong>Sintomo.</strong> Modifichi <code>config.yaml</code>, skin,
+        alias o colonne, ma k9s continua a usare le impostazioni precedenti.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il file &egrave; nella directory sbagliata, il
+        nome o l&rsquo;estensione non sono corretti, lo YAML ha un errore di
+        sintassi, <code>K9S_CONFIG_DIR</code> punta altrove o esiste una
+        configurazione per contesto che vince su quella globale.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>k9s info
+echo $K9S_CONFIG_DIR
+ls -la ~/.config/k9s
+python -c "import yaml,sys; yaml.safe_load(open('$HOME/.config/k9s/config.yaml'))"</code></pre>
+      <p>
+        <code>k9s info</code> mostra la cartella realmente usata. Su macOS e
+        Windows il percorso &egrave; diverso da quello Linux.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Sposta i file nella directory indicata da <code>k9s info</code>, con i
+          nomi esatti <code>config.yaml</code>, <code>aliases.yaml</code>,
+          <code>plugins.yaml</code> e cos&igrave; via.
+        </li>
+        <li>
+          Correggi l&rsquo;indentazione YAML e riavvia k9s: alcuni file vengono
+          ricaricati, ma <code>config.yaml</code> richiede un riavvio.
+        </li>
+        <li>
+          Se hai una configurazione per contesto in
+          <code>clusters/&lt;cluster&gt;/&lt;contesto&gt;/</code>, aggiorna
+          quella invece della sola configurazione globale.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> La modifica compare nella UI dopo il riavvio
+        e <code>k9s info</code> conferma il percorso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Le variabili d&rsquo;ambiente hanno
+        precedenza su alcune impostazioni: <code>K9S_SKIN</code> e
+        <code>K9S_CONFIG_DIR</code> possono spiegare un comportamento
+        inatteso.
+      </p>
+
+      <h2 id="plugin">10. Plugin, alias o hotkey non compaiono</h2>
+      <p>
+        <strong>Sintomo.</strong> Un alias non si apre con <code>:</code>, una
+        hotkey non compare nella guida <kbd>?</kbd> o un plugin non viene
+        eseguito.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il file YAML non &egrave; valido, lo scope non
+        corrisponde alla risorsa, il comando non &egrave; nel
+        <code>PATH</code>, la hotkey &egrave; in conflitto o il plugin
+        <code>dangerous</code> &egrave; disattivato in sola lettura.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>k9s info
+ls -la ~/.config/k9s
+k9s --headless
+k9s -l debug</code></pre>
+      <p>
+        Il log di debug dice se k9s ha caricato il file e se il comando del
+        plugin &egrave; partito.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Controlla la sintassi YAML e i nomi delle chiavi:
+          <code>aliases</code>, <code>hotKeys</code>, <code>plugins</code>.
+        </li>
+        <li>
+          Verifica lo <code>scope</code> del plugin: <code>po</code> vale per i
+          Pod, <code>dp</code> per i Deployment, e cos&igrave; via.
+        </li>
+        <li>
+          Assicurati che il comando del plugin esista nel <code>PATH</code> e
+          che gli argomenti siano separati come nell&rsquo;esempio.
+        </li>
+        <li>
+          Se il plugin &egrave; <code>dangerous</code>, avvia k9s senza
+          <code>--readonly</code> per provarlo.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> L&rsquo;alias apre la vista, la hotkey compare
+        in <kbd>?</kbd> e il plugin restituisce l&rsquo;output atteso.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Una hotkey personalizzata pu&ograve; entrare in
+        conflitto con un tasto nativo: scegline una libera. I plugin ricevono
+        variabili come <code>$NAME</code>, <code>$NAMESPACE</code> e
+        <code>$CONTEXT</code>, che vanno referenziate correttamente.
+      </p>
+
+      <h2 id="node-shell">11. s non apre la shell sul nodo</h2>
+      <p>
+        <strong>Sintomo.</strong> Nella vista dei nodi il tasto <kbd>s</kbd> non
+        compare o la shell non si apre; a volte il Pod di supporto resta in
+        <code>ImagePullBackOff</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il feature gate <code>nodeShell</code> &egrave;
+        disattivato, l&rsquo;utente non pu&ograve; creare Pod, l&rsquo;immagine
+        non &egrave; scaricabile o il Pod non ha i privilegi per montare il file
+        system dell&rsquo;host.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>k9s info
+kubectl auth can-i create pods -n &lt;namespace&gt;
+kubectl get pods -A | grep -i shell
+kubectl get events -A --sort-by=.metadata.creationTimestamp</code></pre>
+      <p>
+        Controlla anche la configurazione <code>shellPod</code> e il feature
+        gate corrispondente.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Abilita il feature gate <code>nodeShell</code> in
+          <code>config.yaml</code> o con
+          <code>K9S_FEATURE_GATE_NODE_SHELL=true</code>.
+        </li>
+        <li>
+          Concedi il permesso di creare Pod nel namespace configurato e scegli
+          un&rsquo;immagine raggiungibile dal cluster.
+        </li>
+        <li>
+          Se il Pod parte ma la shell no, verifica che l&rsquo;immagine contenga
+          <code>/bin/sh</code> e che i volumi <code>hostPath</code> siano
+          consentiti.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <kbd>s</kbd> apre una shell sul nodo scelto e
+        il Pod di supporto viene creato e rimosso correttamente.
+      </p>
+      <p>
+        <strong>Varianti.</strong> La shell sui nodi &egrave; potente e va
+        abilitata solo su cluster controllati. Se le policy di ammissione
+        vietano i Pod privilegiati, usa <code>kubectl debug node/&lt;nodo&gt;</code>
+        dalla shell.
+      </p>
+
+      <h2 id="port-forward">12. Port-forward non parte</h2>
+      <p>
+        <strong>Sintomo.</strong> <kbd>Shift-f</kbd> non apre il dialogo, il
+        port-forward si chiude subito o compare
+        <code>unable to listen on any of the requested ports</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> La porta locale &egrave; occupata, il Pod non
+        &egrave; in esecuzione, manca il permesso
+        <code>pods/portforward</code>, l&rsquo;indirizzo locale &egrave;
+        configurato male o il websocket &egrave; bloccato dalla rete.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get pod &lt;pod&gt; -n &lt;namespace&gt;
+kubectl auth can-i create pods/portforward -n &lt;namespace&gt;
+ss -lntp | grep &lt;porta&gt;
+echo $K9S_DEFAULT_PF_ADDRESS
+k9s --headless</code></pre>
+      <p>
+        Prova lo stesso inoltro con
+        <code>kubectl port-forward pod/&lt;pod&gt; 8080:80 -n &lt;namespace&gt;</code>:
+        se funziona, il problema &egrave; nella configurazione di k9s.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Libera la porta locale o scegline un&rsquo;altra nel dialogo.
+        </li>
+        <li>
+          Verifica che il Pod sia <code>Running</code> e che il container
+          ascolti sulla porta indicata.
+        </li>
+        <li>
+          Concedi il permesso RBAC su <code>pods/portforward</code> e sul
+          namespace giusto.
+        </li>
+        <li>
+          Imposta <code>K9S_DEFAULT_PF_ADDRESS=127.0.0.1</code> se
+          l&rsquo;indirizzo predefinito non &egrave; raggiungibile, e prova
+          <code>KUBECTL_PORT_FORWARD_WEBSOCKETS=false</code> se la rete blocca
+          il websocket.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il port-forward resta attivo e
+        <code>curl http://127.0.0.1:&lt;porta&gt;</code> raggiunge
+        l&rsquo;applicazione.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Le annotazioni
+        <code>k9scli.io/auto-port-forwards</code> e
+        <code>k9scli.io/port-forwards</code> possono avviare inoltri in
+        automatico: un valore sbagliato spiega un errore all&rsquo;apertura
+        della vista.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata all&rsquo;8 dicembre 2026 su k9s
+        <code>v0.51.0</code> (6 giugno 2026). Opzioni e nomi dei file possono
+        cambiare tra versioni: controlla la tua con <code>k9s version</code> e i
+        percorsi reali con <code>k9s info</code>.
+      </p>
+      <ul>
+        <li><a href="https://k9scli.io/topics/install/" target="_blank" rel="noopener">k9s Docs &mdash; Installation</a></li>
+        <li><a href="https://k9scli.io/topics/config/" target="_blank" rel="noopener">k9s Docs &mdash; Configuration</a></li>
+        <li><a href="https://k9scli.io/topics/commands/" target="_blank" rel="noopener">k9s Docs &mdash; Commands</a></li>
+        <li><a href="https://github.com/derailed/k9s#k9s-configuration" target="_blank" rel="noopener">GitHub &mdash; Configuration</a></li>
+        <li><a href="https://github.com/derailed/k9s#node-shell" target="_blank" rel="noopener">GitHub &mdash; Node Shell</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani vedi
+        <a href="index.html#comandi">la tab Comandi</a>; per configurazione,
+        plugin e skin, <a href="index.html#configurazione">Configurazione</a>.
+        Per i problemi del cluster che k9s mostra, la pagina
+        <a href="../kubernetes/troubleshooting.html">Troubleshooting Kubernetes</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione k9s</span>
+        <span class="footer-right">
+          <span>Versione documentata: <code>v0.51.0</code></span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>

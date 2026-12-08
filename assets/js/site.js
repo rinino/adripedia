@@ -167,6 +167,7 @@
                 { text: "Panoramica", href: "informatica/k9s/index.html#panoramica" },
                 { text: "Installazione", href: "informatica/k9s/index.html#installazione" },
                 { text: "Comandi", href: "informatica/k9s/index.html#comandi" },
+                { text: "Troubleshooting", href: "informatica/k9s/troubleshooting.html" },
                 { text: "Configurazione", href: "informatica/k9s/index.html#configurazione" },
                 { text: "Approfondimenti", href: "informatica/k9s/index.html#approfondimenti" }
               ]
