@@ -53,7 +53,8 @@ adripedia/
 │  │  ├─ index.html           # pagina unica a tab: panoramica, installazione, comandi, configurazione, approfondimenti
 │  │  └─ troubleshooting.html # dodici errori frequenti: rootless, overlay, registry, reti, runtime, cache, storage
 │  ├─ kubernetes/             # sezione Kubernetes
-│  │  └─ index.html           # pagina unica a tab: panoramica, installazione, comandi, approfondimenti, CKA
+│  │  ├─ index.html           # pagina unica a tab: panoramica, installazione, comandi, approfondimenti, CKA
+│  │  └─ troubleshooting.html # dodici errori frequenti: scheduling, immagini, crash, memoria, volumi, Service, DNS, RBAC, nodi, webhook
 │  ├─ java-kubernetes/        # sezione Java su Kubernetes
 │  │  └─ index.html           # pagina unica a tab: panoramica, versioni e JVM, memoria e GC, Kubernetes e Spring Boot, comandi e diagnostica
 │  ├─ k3s/                    # sezione k3s
@@ -197,7 +198,7 @@ tabella di troubleshooting rimandano ai paragrafi collegati.
 Le sezioni con molti errori ricorrenti hanno una pagina dedicata,
 `troubleshooting.html`, accanto a `index.html`. La prima è stata Docker
 (`informatica/docker/troubleshooting.html`); la stessa struttura vale per Linux,
-Git, WSL, OpenCode, Buildah, Helm e Podman.
+Git, WSL, OpenCode, Buildah, Helm, Podman e Kubernetes.
 
 - Ogni caso è un `<h2>` con il messaggio d'errore nel titolo, così si trova con
   Ctrl+F e con i motori di ricerca.

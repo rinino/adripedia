@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting Kubernetes: errori comuni e soluzioni — Adripedia</title>
+  <meta name="description" content="Troubleshooting Kubernetes: dodici casi comuni su Pod Pending, ImagePullBackOff, CrashLoopBackOff, OOMKilled, volumi, rete, DNS, RBAC, nodi e webhook.">
+  <link rel="canonical" href="https://adripedia.it/informatica/kubernetes/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/kubernetes/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; Kubernetes</p>
+      <h1>Troubleshooting Kubernetes</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso su Kubernetes 1.37, dal
+        Pod che resta <code>Pending</code> al webhook che blocca ogni
+        <code>apply</code>, con il messaggio vero e i comandi per arrivare alla
+        causa.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. I comandi valgono per una shell con
+        <code>kubectl</code> gi&agrave; configurato; quelli su nodo o runtime
+        vanno eseguiti sul nodo interessato. Cerca con la casella qui sotto o
+        con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: Pending, ImagePullBackOff, OOMKilled, PVC, DNS, RBAC, NotReady, webhook&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: cinque comandi</h2>
+      <p>
+        La sequenza vale per quasi ogni problema: versione e contesto, stato dei
+        nodi, stato dei Pod e infine gli eventi in ordine cronologico. Gli eventi
+        sono spesso l&rsquo;unico posto dove compare la causa.
+      </p>
+      <pre><code>kubectl version
+kubectl config current-context
+kubectl get nodes -o wide
+kubectl get pods -A -o wide
+kubectl get events -A --sort-by=.metadata.creationTimestamp</code></pre>
+      <p>
+        Se <code>kubectl</code> non risponde, il problema &egrave; prima del
+        cluster: contesto, kubeconfig o API server, e lo trovi nel caso 11.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>0/3 nodes are available</code></td>
+              <td><a href="#schedulazione">Risorse, taint e affinity</a></td>
+            </tr>
+            <tr>
+              <td><code>ErrImagePull</code> o <code>ImagePullBackOff</code></td>
+              <td><a href="#immagine">Nome, tag e credenziali del registry</a></td>
+            </tr>
+            <tr>
+              <td><code>Back-off restarting failed container</code></td>
+              <td><a href="#crashloop">CrashLoopBackOff</a></td>
+            </tr>
+            <tr>
+              <td><code>OOMKilled</code></td>
+              <td><a href="#oom">Limite di memoria e consumo</a></td>
+            </tr>
+            <tr>
+              <td><code>ContainerCreating</code> bloccato</td>
+              <td><a href="#containercreating">Volume, CNI e immagine</a></td>
+            </tr>
+            <tr>
+              <td><code>pod has unbound immediate PersistentVolumeClaims</code></td>
+              <td><a href="#pvc">PVC e StorageClass</a></td>
+            </tr>
+            <tr>
+              <td><code>no endpoints available for service</code></td>
+              <td><a href="#service">Selettore, porte e Pod pronti</a></td>
+            </tr>
+            <tr>
+              <td><code>Could not resolve host</code></td>
+              <td><a href="#dns">CoreDNS e NetworkPolicy</a></td>
+            </tr>
+            <tr>
+              <td><code>Error from server (Forbidden)</code></td>
+              <td><a href="#rbac">RBAC dell&rsquo;identit&agrave; usata</a></td>
+            </tr>
+            <tr>
+              <td><code>NodeNotReady</code> o <code>Evicted</code></td>
+              <td><a href="#nodo">Kubelet, runtime e pressione sul nodo</a></td>
+            </tr>
+            <tr>
+              <td><code>The connection to the server ... was refused</code></td>
+              <td><a href="#apiserver">API server, certificati e kubeconfig</a></td>
+            </tr>
+            <tr>
+              <td><code>failed calling webhook ... x509</code></td>
+              <td><a href="#webhook">Webhook di ammissione e certificati</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#schedulazione">1. 0/3 nodes are available</a></li>
+        <li><a href="#immagine">2. ErrImagePull e ImagePullBackOff</a></li>
+        <li><a href="#crashloop">3. Back-off restarting failed container</a></li>
+        <li><a href="#oom">4. OOMKilled</a></li>
+        <li><a href="#containercreating">5. ContainerCreating bloccato</a></li>
+        <li><a href="#pvc">6. pod has unbound immediate PersistentVolumeClaims</a></li>
+        <li><a href="#service">7. no endpoints available for service</a></li>
+        <li><a href="#dns">8. Could not resolve host</a></li>
+        <li><a href="#rbac">9. Error from server (Forbidden)</a></li>
+        <li><a href="#nodo">10. NodeNotReady ed Evicted</a></li>
+        <li><a href="#apiserver">11. The connection to the server ... was refused</a></li>
+        <li><a href="#webhook">12. failed calling webhook ... x509</a></li>
+      </ul>
+
+      <h2 id="schedulazione">1. 0/3 nodes are available</h2>
+      <p>
+        <strong>Sintomo.</strong> Il Pod resta <code>Pending</code> e
+        <code>kubectl describe pod</code> riporta
+        <code>0/3 nodes are available: 3 node(s) had untolerated taint</code>,
+        <code>Insufficient cpu</code>, <code>Insufficient memory</code> o
+        <code>node(s) didn&rsquo;t match Pod&rsquo;s node affinity/selector</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Le richieste del Pod superano le risorse
+        allocabili, il nodo ha un taint senza toleration, il
+        <code>nodeSelector</code> o l&rsquo;affinity non trova corrispondenze,
+        la PVC non &egrave; pronta, il nodo &egrave; cordonato o il limite di Pod
+        per nodo &egrave; raggiunto.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe pod &lt;pod&gt; -n &lt;namespace&gt;
+kubectl get nodes -o wide
+kubectl describe node &lt;nodo&gt;
+kubectl get pvc -n &lt;namespace&gt;
+kubectl get pods -A --field-selector spec.nodeName=&lt;nodo&gt; | wc -l</code></pre>
+      <p>
+        Guarda la sezione <em>Events</em> del Pod: il messaggio dello scheduler
+        dice quale vincolo ha escluso ogni nodo.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riduci <code>requests</code> o aggiungi risorse al cluster; se usi un
+          autoscaler, verifica che possa aggiungere nodi.
+        </li>
+        <li>
+          Aggiungi la toleration corretta per un taint voluto, per esempio sul
+          control plane, invece di rimuovere il taint.
+        </li>
+        <li>
+          Correggi <code>nodeSelector</code>, affinity e
+          <code>topologySpreadConstraints</code>; se il nodo &egrave; cordonato,
+          usa <code>kubectl uncordon</code>.
+        </li>
+        <li>
+          Se la PVC non &egrave; bound, risolvi prima il caso 6.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl get pod -o wide</code> mostra
+        il Pod <code>Running</code> con un nodo assegnato e l&rsquo;evento
+        <code>Scheduled</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con <code>--dry-run=server</code> verifichi i
+        vincoli senza creare il Pod. La preemption pu&ograve; spostare Pod a
+        bassa priorit&agrave;, ma non risolve una carenza strutturale di risorse.
+      </p>
+
+      <h2 id="immagine">2. ErrImagePull e ImagePullBackOff</h2>
+      <p>
+        <strong>Sintomo.</strong> Il Pod resta in <code>ErrImagePull</code> o
+        <code>ImagePullBackOff</code>, con messaggi come
+        <code>Back-off pulling image</code>,
+        <code>manifest unknown</code>,
+        <code>pull access denied for ... repository does not exist</code> o
+        <code>401 Unauthorized</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Nome o tag dell&rsquo;immagine sbagliati, registry
+        privato senza credenziali, <code>imagePullSecrets</code> assente o nel
+        namespace sbagliato, limite di pull del registry, architettura non
+        compatibile, oppure rete o policy che bloccano il nodo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe pod &lt;pod&gt; -n &lt;namespace&gt;
+kubectl get events -n &lt;namespace&gt; --field-selector involvedObject.name=&lt;pod&gt;
+kubectl get secret &lt;segreto&gt; -n &lt;namespace&gt; -o yaml
+kubectl get pod &lt;pod&gt; -n &lt;namespace&gt; -o jsonpath='{.spec.imagePullSecrets}'</code></pre>
+      <p>
+        Prova lo stesso riferimento dal nodo con
+        <code>crictl pull &lt;immagine&gt;</code>: se fallisce anche l&igrave;,
+        il problema non &egrave; nel manifest del Pod.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Correggi nome, tag e digest; evita <code>latest</code> per i workload
+          che devono essere riproducibili.
+        </li>
+        <li>
+          Crea il segreto nel namespace giusto e collegalo al Pod o al
+          ServiceAccount:
+          <code>kubectl create secret docker-registry regcred --docker-server=... --docker-username=... --docker-password=... -n &lt;namespace&gt;</code>.
+        </li>
+        <li>
+          Se il registry ha un limite di pull, autentica anche i pull anonimi o
+          usa una cache/mirror interno.
+        </li>
+        <li>
+          Verifica l&rsquo;architettura dell&rsquo;immagine rispetto ai nodi
+          (<code>amd64</code>, <code>arm64</code>) e l&rsquo;eventuale
+          <code>imagePullPolicy</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl describe pod</code> mostra
+        l&rsquo;immagine scaricata e il container parte; l&rsquo;evento
+        <code>Pulled</code> sostituisce <code>Failed</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Il segreto sul ServiceAccount vale per tutti i
+        Pod che lo usano ed &egrave; preferibile al singolo manifest. Con un
+        registry che richiede un token temporaneo, rigenera il segreto prima che
+        scada.
+      </p>
+
+      <h2 id="crashloop">3. Back-off restarting failed container</h2>
+      <p>
+        <strong>Sintomo.</strong> Il Pod &egrave; in <code>CrashLoopBackOff</code>,
+        il numero di restart cresce e negli eventi compare
+        <code>Back-off restarting failed container</code>. Spesso lo stato del
+        container &egrave; <code>Waiting</code> con <code>RunContainerError</code>
+        o un exit code diverso da zero.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;applicazione termina subito: comando o
+        argomenti sbagliati, configurazione o Secret mancanti, dipendenza non
+        raggiungibile, permessi sul file system, probe troppo aggressive o un
+        init container che non completa.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl logs &lt;pod&gt; -n &lt;namespace&gt;
+kubectl logs &lt;pod&gt; -n &lt;namespace&gt; --previous
+kubectl describe pod &lt;pod&gt; -n &lt;namespace&gt;
+kubectl get pod &lt;pod&gt; -n &lt;namespace&gt; \
+  -o jsonpath='{.status.containerStatuses[*].lastState.terminated}'</code></pre>
+      <p>
+        Il log dell&rsquo;istanza precedente &egrave; la fonte pi&ugrave; utile:
+        l&rsquo;istanza attuale potrebbe essere gi&agrave; morta e non avere
+        nulla da mostrare.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Correggi comando, argomenti, variabili e file montati; controlla che
+          ConfigMap e Secret esistano nel namespace giusto.
+        </li>
+        <li>
+          Se il processo ha bisogno di una dipendenza, usa un init container o
+          una retry policy nell&rsquo;applicazione invece di riavviare a caso.
+        </li>
+        <li>
+          Rivedi <code>livenessProbe</code> e <code>readinessProbe</code>:
+          un&rsquo;attesa troppo breve uccide un&rsquo;applicazione lenta ma
+          sana.
+        </li>
+        <li>
+          Se serve una shell nel container, usa
+          <code>kubectl debug -it &lt;pod&gt; --image=busybox:1.37 --target=&lt;container&gt;</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> I restart si fermano, il Pod &egrave;
+        <code>Ready</code> e <code>kubectl logs</code> mostra l&rsquo;avvio
+        completo.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Exit code <code>137</code> indica spesso
+        <code>OOMKilled</code> o un <code>SIGKILL</code>: vedi il caso 4.
+        <code>126</code> e <code>127</code> indicano un comando non eseguibile o
+        non trovato nel <code>PATH</code> dell&rsquo;immagine.
+      </p>
+
+      <h2 id="oom">4. OOMKilled</h2>
+      <p>
+        <strong>Sintomo.</strong> Il container termina con
+        <code>OOMKilled</code> ed exit code <code>137</code>; il Pod riparte e
+        torna a consumare memoria fino al nuovo kill. Sul nodo possono comparire
+        eventi di pressione e Pod <code>Evicted</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il limite di memoria &egrave; troppo basso per il
+        carico reale, l&rsquo;applicazione ha una perdita, la cache non &egrave;
+        limitata, oppure la JVM o il runtime non conoscono il limite del cgroup
+        e dimensionano l&rsquo;heap sul totale del nodo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe pod &lt;pod&gt; -n &lt;namespace&gt;
+kubectl top pod &lt;pod&gt; -n &lt;namespace&gt; --containers
+kubectl get pod &lt;pod&gt; -n &lt;namespace&gt; \
+  -o jsonpath='{.status.containerStatuses[*].lastState.terminated.reason}'
+dmesg -T | grep -i oom</code></pre>
+      <p>
+        <code>kubectl top</code> richiede il Metrics Server. Se non c&rsquo;&egrave;,
+        usa le metriche dell&rsquo;applicazione o del runtime.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Alza il limite solo dopo aver misurato il consumo; mantieni un margine
+          tra <code>requests</code> e <code>limits</code>.
+        </li>
+        <li>
+          Per la JVM imposta un heap massimo coerente con il limite, per esempio
+          <code>-XX:MaxRAMPercentage=75</code>, e lascia spazio a metaspace,
+          thread e code cache.
+        </li>
+        <li>
+          Cerca la perdita con un profilo o un heap dump; aumentare il limite
+          rimanda il problema ma non lo risolve.
+        </li>
+        <li>
+          Se il nodo va in pressione, riduci i Pod Burstable o aggiungi memoria;
+          il kill del cgroup e l&rsquo;eviction del nodo sono meccanismi diversi.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il Pod non viene pi&ugrave; terminato, il
+        consumo resta sotto il limite e <code>kubectl top</code> non mostra
+        picchi ricorrenti.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un Pod <code>Guaranteed</code>, con requests
+        uguali ai limits, ha meno probabilit&agrave; di essere evacuato. Per i
+        dettagli su heap e garbage collector vedi
+        <a href="../java-kubernetes/index.html">Java su Kubernetes</a>.
+      </p>
+
+      <h2 id="containercreating">5. ContainerCreating bloccato</h2>
+      <p>
+        <strong>Sintomo.</strong> Il Pod resta in <code>ContainerCreating</code>
+        per minuti, con eventi come
+        <code>FailedMount</code>,
+        <code>Unable to attach or mount volumes</code> o
+        <code>MountVolume.SetUp failed for volume</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Un volume non &egrave; disponibile, un Secret o
+        una ConfigMap mancano, il CNI non &egrave; pronto, l&rsquo;immagine
+        &egrave; lenta, il CSI non risponde o il nodo ha un problema di runtime.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe pod &lt;pod&gt; -n &lt;namespace&gt;
+kubectl get pvc,pv -n &lt;namespace&gt;
+kubectl get pods -n kube-system | grep -Ei 'csi|calico|cilium|flannel'
+kubectl get events -n &lt;namespace&gt; --sort-by=.metadata.creationTimestamp
+kubectl get pod &lt;pod&gt; -n &lt;namespace&gt; -o yaml</code></pre>
+      <p>
+        Gli eventi del Pod e del volume dicono se il blocco &egrave; nel mount,
+        nel pull o nella rete.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Crea gli oggetti mancanti e verifica che il volume sia
+          <code>Bound</code> e che il CSI sia in esecuzione.
+        </li>
+        <li>
+          Se il CNI non &egrave; pronto, controlla i Pod di rete in
+          <code>kube-system</code> e i log del relativo DaemonSet.
+        </li>
+        <li>
+          Per un Pod bloccato senza possibilit&agrave; di recupero, eliminalo e
+          lascia che il controller lo ricrei; evita di cancellare il volume.
+        </li>
+        <li>
+          Su SELinux o volumi NFS controlla <code>fsGroup</code>, owner e
+          opzioni di mount.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il Pod passa a <code>Running</code>, il volume
+        &egrave; montato e <code>kubectl describe</code> non mostra pi&ugrave;
+        eventi di mount.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un volume <code>ReadWriteOnce</code> pu&ograve;
+        essere montato da un solo nodo: due repliche su nodi diversi restano in
+        attesa. <code>subPath</code> e <code>fsGroup</code> cambiano il
+        comportamento dei permessi e vanno provati in un ambiente di test.
+      </p>
+
+      <h2 id="pvc">6. pod has unbound immediate PersistentVolumeClaims</h2>
+      <p>
+        <strong>Sintomo.</strong> Il Pod non parte e l&rsquo;evento dice
+        <code>pod has unbound immediate PersistentVolumeClaims</code>; la PVC
+        resta <code>Pending</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Non esiste una StorageClass predefinita, il
+        provisioner non &egrave; installato, manca un PV statico, la modalit&agrave;
+        di accesso o la dimensione non sono supportate, oppure la zona del volume
+        non corrisponde a quella del nodo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get pvc -n &lt;namespace&gt;
+kubectl describe pvc &lt;pvc&gt; -n &lt;namespace&gt;
+kubectl get storageclass
+kubectl get pv
+kubectl get events -n &lt;namespace&gt; --sort-by=.metadata.creationTimestamp</code></pre>
+      <p>
+        <code>describe pvc</code> mostra quale provisioner &egrave; atteso e
+        perch&eacute; il binding non avviene.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Imposta una StorageClass predefinita con
+          <code>kubectl annotate storageclass &lt;classe&gt; storageclass.kubernetes.io/is-default-class=true</code>.
+        </li>
+        <li>
+          Installa o riavvia il provisioner CSI e verifica i suoi Pod e log in
+          <code>kube-system</code>.
+        </li>
+        <li>
+          Per un PV statico, allinea capacit&agrave;, access mode, StorageClass e
+          selettore del volume.
+        </li>
+        <li>
+          Se il volume &egrave; legato a una zona, programma il Pod nella stessa
+          zona o usa una StorageClass con <code>WaitForFirstConsumer</code>.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> La PVC &egrave; <code>Bound</code>, il PV ha
+        un claim e il Pod parte.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Con <code>volumeBindingMode:
+        WaitForFirstConsumer</code> la PVC resta <code>Pending</code> finch&eacute;
+        non esiste un Pod: &egrave; normale. Per gli StatefulSet il volume nasce
+        dal <code>volumeClaimTemplates</code>, non da una PVC scritta a mano.
+      </p>
+
+      <h2 id="service">7. no endpoints available for service</h2>
+      <p>
+        <strong>Sintomo.</strong> Il Service non risponde, con
+        <code>connection refused</code> o timeout; gli eventi riportano
+        <code>no endpoints available for service</code> e
+        <code>kubectl get endpointslices</code> non mostra indirizzi.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il selettore non corrisponde alle etichette dei
+        Pod, i Pod non sono <code>Ready</code>, la porta o il
+        <code>targetPort</code> sono sbagliati, una NetworkPolicy blocca il
+        traffico, oppure kube-proxy o il CNI non funzionano.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get svc &lt;svc&gt; -n &lt;namespace&gt;
+kubectl describe svc &lt;svc&gt; -n &lt;namespace&gt;
+kubectl get endpointslices -n &lt;namespace&gt; -l kubernetes.io/service-name=&lt;svc&gt;
+kubectl get pods -n &lt;namespace&gt; --show-labels
+kubectl port-forward -n &lt;namespace&gt; svc/&lt;svc&gt; 8080:80</code></pre>
+      <p>
+        Se <code>port-forward</code> funziona ma il Service no, il problema
+        &egrave; nella selezione o nella rete, non nell&rsquo;applicazione.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Allinea <code>spec.selector</code> alle etichette dei Pod e verifica
+          che il Deployment le mantenga.
+        </li>
+        <li>
+          Correggi <code>port</code> e <code>targetPort</code>: la prima &egrave;
+          la porta del Service, la seconda quella del container.
+        </li>
+        <li>
+          Fai passare i Pod a <code>Ready</code>; un Pod non pronto non entra
+          negli endpoint.
+        </li>
+        <li>
+          Controlla le NetworkPolicy in entrambe le direzioni e lo stato di
+          kube-proxy o del CNI.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Gli endpoint contengono gli IP dei Pod e una
+        prova interna risolve:
+        <code>kubectl run tmp --rm -it --image=busybox:1.37 --restart=Never -- wget -qO- http://&lt;svc&gt;.&lt;namespace&gt;.svc.cluster.local</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un Service <code>LoadBalancer</code> pu&ograve;
+        restare <code>Pending</code> se il cloud controller non assegna un IP.
+        Con un Ingress il percorso pu&ograve; aggiungere un secondo livello di
+        errore: prova prima il Service dall&rsquo;interno.
+      </p>
+
+      <h2 id="dns">8. Could not resolve host</h2>
+      <p>
+        <strong>Sintomo.</strong> Dentro un Pod compaiono
+        <code>Could not resolve host</code>,
+        <code>Temporary failure in name resolution</code>,
+        <code>lookup ... no such host</code> o <code>server misbehaving</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> CoreDNS non &egrave; in esecuzione o non
+        risponde, una NetworkPolicy blocca la porta 53, il nome o il namespace
+        sono sbagliati, il <code>dnsPolicy</code> non &egrave; adatto, oppure il
+        resolver del nodo non funziona.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get pods -n kube-system -l k8s-app=kube-dns
+kubectl logs -n kube-system -l k8s-app=kube-dns
+kubectl run tmp --rm -it --image=busybox:1.37 --restart=Never -- nslookup kubernetes.default
+kubectl get svc -n kube-system kube-dns
+kubectl run tmp --rm -it --image=busybox:1.37 --restart=Never -- cat /etc/resolv.conf</code></pre>
+      <p>
+        Prova sia un nome interno sia un nome esterno: se solo l&rsquo;esterno
+        fallisce, il problema &egrave; nel forward DNS o nella rete in uscita.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riporta CoreDNS a due o pi&ugrave; repliche pronte e controlla i suoi
+          log e la ConfigMap <code>coredns</code>.
+        </li>
+        <li>
+          Correggi la NetworkPolicy per consentire UDP e TCP sulla porta 53 verso
+          <code>kube-dns</code>.
+        </li>
+        <li>
+          Usa il nome completo <code>&lt;servizio&gt;.&lt;namespace&gt;.svc.cluster.local</code>
+          quando il Pod &egrave; in un altro namespace.
+        </li>
+        <li>
+          Se il Pod &egrave; in <code>hostNetwork</code>, ricorda che usa il
+          resolver del nodo, non quello del cluster.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>nslookup</code> risolve il nome interno
+        e l&rsquo;applicazione raggiunge il servizio senza errori di
+        risoluzione.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>dnsConfig</code> e
+        <code>ndots</code> cambiano il numero di tentativi e i tempi. NodeLocal
+        DNSCache riduce la latenza, ma va installato e verificato come
+        componente del cluster.
+      </p>
+
+      <h2 id="rbac">9. Error from server (Forbidden)</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Error from server (Forbidden): pods is forbidden: User
+        &quot;&lt;utente&gt;&quot; cannot list resource &quot;pods&quot; in API
+        group &quot;&quot; in the namespace &quot;&lt;namespace&gt;&quot;</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;identit&agrave; usata non ha i permessi
+        RBAC necessari, il RoleBinding &egrave; in un altro namespace, il
+        ServiceAccount non &egrave; quello del Pod, oppure stai usando un
+        kubeconfig diverso da quello che pensi.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl auth can-i list pods -n &lt;namespace&gt;
+kubectl auth can-i --list -n &lt;namespace&gt;
+kubectl auth can-i get pods --as=system:serviceaccount:&lt;namespace&gt;:&lt;sa&gt; -n &lt;namespace&gt;
+kubectl get rolebindings,clusterrolebindings -A | grep &lt;nome&gt;
+kubectl config view --minify --output jsonpath='{.users[0].name}'</code></pre>
+      <p>
+        Ripeti <code>auth can-i</code> per ogni verbo e risorsa che
+        l&rsquo;operazione richiede, compresi <code>create</code> e
+        <code>update</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Concedi il minimo necessario con un Role e un RoleBinding nel
+          namespace, oppure un ClusterRole per le risorse cluster-scoped.
+        </li>
+        <li>
+          Verifica che il Pod usi il ServiceAccount previsto con
+          <code>serviceAccountName</code>; quello predefinito raramente ha i
+          permessi che servono.
+        </li>
+        <li>
+          Se il comando gira in CI, controlla il kubeconfig e il contesto del
+          runner: un <code>--as</code> o un utente diverso cambia tutto.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl auth can-i</code> risponde
+        <code>yes</code> per le azioni necessarie e il comando completa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> I ClusterRole aggregati possono concedere
+        permessi in modo indiretto: guarda le etichette
+        <code>rbac.authorization.k8s.io/aggregate-to-*</code>.
+        L&rsquo;impersonazione richiede a sua volta il permesso di impersonare.
+      </p>
+
+      <h2 id="nodo">10. NodeNotReady ed Evicted</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>kubectl get nodes</code> mostra
+        <code>NotReady</code>; i Pod sul nodo vengono espulsi con
+        <code>The node had condition: [DiskPressure]</code> o
+        <code>Evicted</code> e lo stato <code>Failed</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Kubelet o il runtime sono fermi, il disco o la
+        memoria sono pieni, i certificati del nodo sono scaduti, la rete tra nodo
+        e control plane non funziona, oppure il nodo &egrave; stato messo in
+        manutenzione senza drain.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe node &lt;nodo&gt;
+kubectl get pods -A --field-selector status.phase=Failed
+systemctl status kubelet
+journalctl -u kubelet -n 200 --no-pager
+df -h
+crictl ps -a</code></pre>
+      <p>
+        Le condizioni del nodo (<code>MemoryPressure</code>,
+        <code>DiskPressure</code>, <code>PIDPressure</code>) e gli eventi
+        <code>Evicted</code> indicano quale risorsa &egrave; esaurita.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Libera spazio su disco, elimina immagini e container inutilizzati con
+          <code>crictl rmi --prune</code> e svuota i log pi&ugrave; grandi.
+        </li>
+        <li>
+          Riavvia kubelet e il runtime:
+          <code>sudo systemctl restart kubelet</code> e, se serve,
+          <code>sudo systemctl restart containerd</code>.
+        </li>
+        <li>
+          Per la manutenzione usa
+          <code>kubectl drain &lt;nodo&gt; --ignore-daemonsets --delete-emptydir-data</code>,
+          poi <code>kubectl uncordon</code> al termine.
+        </li>
+        <li>
+          Controlla la scadenza dei certificati con
+          <code>kubeadm certs check-expiration</code> sui nodi gestiti da
+          kubeadm.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il nodo torna <code>Ready</code>, i Pod
+        vengono schedulati e non compaiono nuovi eventi di pressione.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Le soglie di eviction si configurano nel
+        kubelet con <code>evictionHard</code> e
+        <code>imageGCHighThresholdPercent</code>. Su un cluster gestito il
+        provider pu&ograve; sostituire il nodo automaticamente: conserva i dati
+        fuori dal disco effimero.
+      </p>
+
+      <h2 id="apiserver">11. The connection to the server ... was refused</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>The connection to the server &lt;host&gt;:6443 was refused</code>,
+        <code>Unable to connect to the server: dial tcp ...</code>,
+        <code>error: You must be logged in to the server (Unauthorized)</code>
+        oppure <code>x509: certificate has expired or is not yet valid</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> L&rsquo;API server o etcd sono fermi, il
+        kubeconfig punta al cluster sbagliato, il certificato o il token sono
+        scaduti, il clock &egrave; sfalsato, oppure una VPN o un load balancer
+        non raggiunge il control plane.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl config current-context
+kubectl config view --minify
+kubectl cluster-info
+kubectl get --raw /readyz
+crictl ps -a | grep -E 'kube-apiserver|etcd'
+kubeadm certs check-expiration</code></pre>
+      <p>
+        I comandi <code>crictl</code> e <code>kubeadm</code> vanno eseguiti sul
+        nodo di control plane. Se <code>kubectl</code> funziona da un altro host
+        ma non dal tuo, il problema &egrave; nel kubeconfig o nella rete.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Seleziona il contesto giusto con
+          <code>kubectl config use-context</code> o imposta
+          <code>KUBECONFIG</code> sul file corretto.
+        </li>
+        <li>
+          Riavvia i componenti di control plane fermi e controlla i loro log con
+          <code>crictl logs &lt;container&gt;</code>; per etcd verifica il
+          quorum e lo spazio su disco.
+        </li>
+        <li>
+          Rinnova i certificati scaduti con
+          <code>kubeadm certs renew all</code> e riavvia i componenti.
+        </li>
+        <li>
+          Sincronizza l&rsquo;orologio del nodo e del client: uno scarto grande
+          invalida certificati e token.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl get --raw /readyz</code>
+        risponde <code>ok</code> e <code>kubectl get nodes</code> elenca il
+        cluster.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su un cluster gestito rigenera le credenziali
+        con il comando del provider. <code>--insecure-skip-tls-verify</code> e
+        <code>--insecure</code> servono solo per una prova: non sono una
+        soluzione.
+      </p>
+
+      <h2 id="webhook">12. failed calling webhook ... x509</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>Error from server (InternalError): failed calling webhook
+        &quot;validate.example.com&quot;: failed to call webhook: ... x509:
+        certificate signed by unknown authority</code>, oppure
+        <code>context deadline exceeded</code> o
+        <code>no endpoints available for service</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il webhook di ammissione non risponde, il suo
+        Service non ha endpoint, il certificato &egrave; scaduto o non
+        corrisponde al nome, il <code>caBundle</code> &egrave; sbagliato, una
+        NetworkPolicy blocca la chiamata o il timeout &egrave; troppo basso.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get validatingwebhookconfigurations
+kubectl get mutatingwebhookconfigurations
+kubectl describe validatingwebhookconfiguration &lt;nome&gt;
+kubectl get svc,endpoints -n &lt;namespace&gt; &lt;servizio&gt;
+kubectl logs -n &lt;namespace&gt; &lt;pod-webhook&gt;</code></pre>
+      <p>
+        Controlla <code>caBundle</code>, <code>failurePolicy</code>,
+        <code>timeoutSeconds</code> e il <code>service</code> indicato nella
+        configurazione.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Riporta il webhook a <code>Running</code> e con endpoint; se il
+          certificato &egrave; scaduto, rinnovalo e aggiorna il
+          <code>caBundle</code>.
+        </li>
+        <li>
+          Con cert-manager, verifica le annotation di iniezione della CA e il
+          Secret del certificato.
+        </li>
+        <li>
+          Correggi la NetworkPolicy in modo che l&rsquo;API server raggiunga il
+          webhook sulla porta dichiarata.
+        </li>
+        <li>
+          <code>failurePolicy: Ignore</code> &egrave; un rimedio temporaneo:
+          lascia passare le richieste anche quando il webhook &egrave; rotto e
+          va ripristinato.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Creare o modificare una risorsa di prova
+        completa, senza errori di webhook, e i log del webhook mostrano la
+        chiamata.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un webhook pu&ograve; bloccare anche la
+        cancellazione di un namespace o di una CRD: in quel caso il
+        <code>failurePolicy</code> non basta e serve ripristinare il servizio.
+        Per i webhook che gestiscono risorse cluster-scoped controlla i
+        <code>matchPolicy</code> e le regole.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata all&rsquo;8 dicembre 2026 su Kubernetes
+        <code>1.37</code>, con l&rsquo;ultima patch verificata
+        <code>1.37.2</code> (28 ottobre 2026). Messaggi e comandi possono
+        cambiare tra versioni: controlla la tua con <code>kubectl version</code>
+        e leggi gli eventi prima di modificare RBAC, storage o certificati.
+      </p>
+      <ul>
+        <li><a href="https://kubernetes.io/docs/tasks/debug/" target="_blank" rel="noopener">Kubernetes Docs &mdash; Debugging</a></li>
+        <li><a href="https://kubernetes.io/docs/tasks/debug/debug-application/" target="_blank" rel="noopener">Kubernetes Docs &mdash; Debug Pods</a></li>
+        <li><a href="https://kubernetes.io/docs/tasks/debug/debug-cluster/" target="_blank" rel="noopener">Kubernetes Docs &mdash; Debug Clusters</a></li>
+        <li><a href="https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/" target="_blank" rel="noopener">Kubernetes Docs &mdash; DNS debugging</a></li>
+        <li><a href="https://kubernetes.io/docs/reference/access-authn-authz/rbac/" target="_blank" rel="noopener">Kubernetes Docs &mdash; RBAC</a></li>
+        <li><a href="https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/" target="_blank" rel="noopener">Kubernetes Docs &mdash; Admission webhooks</a></li>
+      </ul>
+      <p>
+        Per i comandi quotidiani vedi
+        <a href="index.html#comandi">la tab Comandi</a>; per scheduling, rete e
+        storage, <a href="index.html#approfondimenti">gli Approfondimenti</a>.
+        Per i problemi di Helm, <a href="../helm/troubleshooting.html">Troubleshooting Helm</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>&copy; 2026 Adripedia &middot; sezione Kubernetes</span>
+        <span class="footer-right">
+          <span>Troubleshooting &middot; aggiornata l&rsquo;8 dicembre 2026</span>
+          <a class="coffee-btn" href="https://paypal.me/AdrianoAbbruzzese" target="_blank" rel="noopener">
+            <svg class="coffee-icon" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M111.4 295.9c-3.5 19.2-17.4 108.7-21.5 134-.3 1.8-1 2.5-3 2.5H12.3c-7.6 0-13.1-6.6-12.1-13.9L58.8 46.6c1.5-9.6 10.1-16.9 20-16.9 152.3 0 165.1-3.7 204 11.4 60.1 23.3 65.6 79.5 44 140.3-21.5 62.6-72.5 89.5-140.1 90.3-43.4.7-69.5-7-75.3 24.2zM357.1 152c-1.8-1.3-2.5-1.8-3 1.3-2 11.4-5.1 22.5-8.8 33.6-39.9 113.8-150.5 103.9-204.5 103.9-6.1 0-10.1 3.3-10.9 9.4-22.6 140.4-27.1 169.7-27.1 169.7-1 7.1 3.5 12.9 10.6 12.9h63.5c8.6 0 15.7-6.3 17.4-14.9.7-5.4-1.1 6.1 14.4-91.3 4.6-22 14.3-19.7 29.3-19.7 71 0 126.4-28.8 142.9-112.3 6.5-34.8 4.6-71.4-23.8-92.6z"/></svg>
+            Offrimi un caff&egrave;
+          </a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>

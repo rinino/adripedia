@@ -1903,54 +1903,30 @@ roleRef:
             Secrets Operator, Secret Manager del cloud).
           </div>
 
-          <h2 id="troubleshooting">Troubleshooting</h2>
+          <h2 id="troubleshooting">Problemi comuni</h2>
           <p>
-            Il metodo &egrave; sempre lo stesso: capire <strong>cosa</strong>
-            dovrebbe succedere, guardare lo stato reale, leggere gli eventi,
-            restringere il campo. Non riavviare a caso: un Pod che riparte
-            cancella indizi utili.
+            I sintomi che tornano pi&ugrave; spesso. Per il caso completo, con
+            sintomo, causa, diagnosi, soluzione e verifica, apri
+            <a href="troubleshooting.html">Troubleshooting Kubernetes</a>.
           </p>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Sintomo</th><th>Causa probabile</th><th>Primi comandi</th></tr></thead>
+              <thead><tr><th>Sintomo</th><th>Caso</th></tr></thead>
               <tbody>
-                <tr><td><a href="#scheduling">Pod <code>Pending</code></a></td><td>Risorse insufficienti, taint, affinity o PVC non pronta.</td><td><code>describe pod</code>, <code>describe node</code>, <code>get pvc</code></td></tr>
-                <tr><td><a href="#immagini"><code>ImagePullBackOff</code></a></td><td>Nome o tag errato, registry privato, credenziali mancanti.</td><td><code>describe pod</code>, <code>get secret</code></td></tr>
-                <tr><td><a href="#workload"><code>CrashLoopBackOff</code></a></td><td>L'applicazione esce, configurazione errata, dipendenza assente.</td><td><code>logs</code>, <code>logs --previous</code>, <code>describe pod</code></td></tr>
-                <tr><td><a href="#memoria"><code>OOMKilled</code></a></td><td>Limite di memoria troppo basso o perdita di memoria.</td><td><code>describe pod</code>, <code>top pod</code></td></tr>
-                <tr><td><a href="#storage"><code>ContainerCreating</code> bloccato</a></td><td>Volume non montato, CNI non pronto, immagine lenta.</td><td><code>describe pod</code>, eventi del nodo</td></tr>
-                <tr><td><a href="#service-ingress">Service irraggiungibile</a></td><td>Selettore errato, Pod non Ready, porta sbagliata.</td><td><code>get endpointslices</code>, <code>describe svc</code></td></tr>
-                <tr><td><a href="#networking">DNS non risolve</a></td><td>CoreDNS in errore, namespace o nome errati, policy di rete.</td><td><code>nslookup</code>, log di CoreDNS</td></tr>
-                <tr><td><a href="#sicurezza"><code>Forbidden</code></a></td><td>RBAC insufficiente per utente o ServiceAccount.</td><td><code>auth can-i</code>, <code>describe rolebinding</code></td></tr>
-                <tr><td><a href="#ciclo-vita">Nodo <code>NotReady</code></a></td><td>Kubelet fermo, runtime guasto, disco o memoria pieni, certificati scaduti.</td><td><code>describe node</code>, <code>systemctl status kubelet</code>, <code>journalctl -u kubelet</code></td></tr>
-                <tr><td><a href="#ciclo-vita">API non risponde</a></td><td>Apiserver o etcd in errore, quorum perso, certificati scaduti.</td><td><code>crictl ps</code>, log dei Pod statici, <code>kubeadm certs check-expiration</code></td></tr>
+                <tr><td><code>0/3 nodes are available</code></td><td><a href="troubleshooting.html#schedulazione">Pod Pending e scheduling</a></td></tr>
+                <tr><td><code>ErrImagePull</code> o <code>ImagePullBackOff</code></td><td><a href="troubleshooting.html#immagine">Immagine e registry</a></td></tr>
+                <tr><td><code>CrashLoopBackOff</code></td><td><a href="troubleshooting.html#crashloop">Applicazione che termina</a></td></tr>
+                <tr><td><code>OOMKilled</code></td><td><a href="troubleshooting.html#oom">Limite di memoria</a></td></tr>
+                <tr><td><code>ContainerCreating</code> bloccato</td><td><a href="troubleshooting.html#containercreating">Volume, CNI e immagine</a></td></tr>
+                <tr><td><code>unbound immediate PersistentVolumeClaims</code></td><td><a href="troubleshooting.html#pvc">PVC e StorageClass</a></td></tr>
+                <tr><td><code>no endpoints available for service</code></td><td><a href="troubleshooting.html#service">Service senza endpoint</a></td></tr>
+                <tr><td><code>Could not resolve host</code></td><td><a href="troubleshooting.html#dns">CoreDNS e NetworkPolicy</a></td></tr>
+                <tr><td><code>Error from server (Forbidden)</code></td><td><a href="troubleshooting.html#rbac">RBAC</a></td></tr>
+                <tr><td><code>NodeNotReady</code> o <code>Evicted</code></td><td><a href="troubleshooting.html#nodo">Kubelet, runtime e pressione</a></td></tr>
+                <tr><td><code>The connection to the server ... was refused</code></td><td><a href="troubleshooting.html#apiserver">API server e certificati</a></td></tr>
+                <tr><td><code>failed calling webhook ... x509</code></td><td><a href="troubleshooting.html#webhook">Webhook di ammissione</a></td></tr>
               </tbody>
             </table>
-          </div>
-          <pre><code># stato generale
-kubectl get nodes
-kubectl get pods -A -o wide
-kubectl get events -A --sort-by=.metadata.creationTimestamp
-
-# un Pod che non parte
-kubectl describe pod &lt;pod&gt;
-kubectl logs &lt;pod&gt; --previous
-kubectl get pod &lt;pod&gt; -o yaml
-
-# un nodo che non risponde
-kubectl describe node &lt;nodo&gt;
-systemctl status kubelet
-journalctl -u kubelet -n 200 --no-pager
-crictl ps -a
-
-# permessi
-kubectl auth can-i --list
-kubectl auth can-i get pods --as=system:serviceaccount:default:ci</code></pre>
-          <div class="callout">
-            <strong>Eventi prima dei log.</strong> Un Pod che non parte spesso
-            non ha log da mostrare: l'errore &egrave; nello scheduling o nel pull
-            dell'immagine. <code>kubectl describe</code> e
-            <code>kubectl get events</code> raccontano quella fase.
           </div>
 
           <!-- ================================================================

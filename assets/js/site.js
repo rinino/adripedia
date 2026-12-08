@@ -136,6 +136,7 @@
                 { text: "Panoramica", href: "informatica/kubernetes/index.html#panoramica" },
                 { text: "Installazione", href: "informatica/kubernetes/index.html#installazione" },
                 { text: "Comandi", href: "informatica/kubernetes/index.html#comandi" },
+                { text: "Troubleshooting", href: "informatica/kubernetes/troubleshooting.html" },
                 { text: "Approfondimenti", href: "informatica/kubernetes/index.html#approfondimenti" },
                 { text: "CKA", href: "informatica/kubernetes/index.html#cka" }
               ]
