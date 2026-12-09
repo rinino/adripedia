@@ -148,7 +148,8 @@
                 { text: "Versioni e JVM", href: "informatica/java-kubernetes/index.html#versioni" },
                 { text: "Memoria e GC", href: "informatica/java-kubernetes/index.html#memoria" },
                 { text: "Kubernetes e Spring Boot", href: "informatica/java-kubernetes/index.html#kubernetes" },
-                { text: "Comandi e diagnostica", href: "informatica/java-kubernetes/index.html#comandi" }
+                { text: "Comandi e diagnostica", href: "informatica/java-kubernetes/index.html#comandi" },
+                { text: "Troubleshooting", href: "informatica/java-kubernetes/troubleshooting.html" }
               ]
             },
             {

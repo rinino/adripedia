@@ -1419,7 +1419,7 @@ spec:
               <li><a href="#comandi-jvm">Comandi JVM nel container</a></li>
               <li><a href="#comandi-k8s">Comandi Kubernetes</a></li>
               <li><a href="#comandi-actuator">Actuator e metriche</a></li>
-              <li><a href="#diagnostica">Sintomo, causa, rimedio</a></li>
+              <li><a href="#problemi-comuni">Problemi comuni</a></li>
               <li><a href="#faq">Domande frequenti</a></li>
             </ol>
           </nav>
@@ -1503,73 +1503,31 @@ kubectl logs deploy/orders-api --tail=200</code></pre>
             </table>
           </div>
 
-          <h2 id="diagnostica">Sintomo, causa, rimedio</h2>
+          <h2 id="problemi-comuni">Problemi comuni</h2>
+          <p>
+            I sintomi che tornano pi&ugrave; spesso quando una JVM gira in un
+            Pod. Per il caso completo, con sintomo, causa, diagnosi, soluzione e
+            verifica, apri
+            <a href="troubleshooting.html">Troubleshooting Java su Kubernetes</a>.
+          </p>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>Sintomo</th><th>Causa probabile</th><th>Verifica</th><th>Rimedio</th></tr>
+                <tr><th>Sintomo</th><th>Caso</th></tr>
               </thead>
               <tbody>
-                <tr>
-                  <td><code>OOMKilled</code>, exit <code>137</code></td>
-                  <td>Heap troppo vicino al limite o crescita nativa.</td>
-                  <td><code>kubectl describe pod</code>; confronta heap e RSS con NMT.</td>
-                  <td>Abbassa <code>MaxRAMPercentage</code> a 65&ndash;70%, aumenta il limite o riduci thread e buffer.</td>
-                </tr>
-                <tr>
-                  <td>Exit <code>3</code> con <code>Terminating due to OutOfMemoryError</code></td>
-                  <td><code>ExitOnOutOfMemoryError</code> ha fermato la JVM.</td>
-                  <td><code>kubectl logs --previous</code>; cerca il tipo di OOM.</td>
-                  <td>Analizza il dump, corregge la perdita o aumenta l&rsquo;heap. Il riavvio &egrave; voluto.</td>
-                </tr>
-                <tr>
-                  <td><code>CrashLoopBackOff</code> e startup lenta</td>
-                  <td>startupProbe troppo stretta o CPU insufficiente.</td>
-                  <td>Tempo di startup nei log; eventi di probe failed.</td>
-                  <td>Aumenta <code>failureThreshold</code> o <code>periodSeconds</code>; dai pi&ugrave; CPU all&rsquo;avvio.</td>
-                </tr>
-                <tr>
-                  <td>503 durante il rollout</td>
-                  <td>Pod rimosso dagli endpoint mentre la JVM smette di ascoltare.</td>
-                  <td>Correla gli errori con <code>kubectl get pods -w</code>.</td>
-                  <td>Aggiungi <code>preStop</code>, <code>server.shutdown=graceful</code> e grace period adeguato.</td>
-                </tr>
-                <tr>
-                  <td>Riavvii sotto carico</td>
-                  <td>livenessProbe troppo aggressiva o timeout di 1 s durante il GC.</td>
-                  <td>Pause del GC e eventi di liveness failed.</td>
-                  <td>Alza <code>timeoutSeconds</code> a 3, riduci il carico sul GC, separa liveness e readiness.</td>
-                </tr>
-                <tr>
-                  <td>Latenza a singhiozzo e CPU al 100%</td>
-                  <td>CPU limit troppo basso: throttling.</td>
-                  <td>Metriche <code>container_cpu_cfs_throttled_periods_total</code>.</td>
-                  <td>Aumenta il limite CPU o riduci il numero di thread; verifica il GC.</td>
-                </tr>
-                <tr>
-                  <td>La JVM vede tutta la memoria del nodo</td>
-                  <td>Limite assente, cgroup v2 non riconosciuto o JDK troppo vecchio.</td>
-                  <td><code>java -XshowSettings:system -version</code>.</td>
-                  <td>Imposta <code>limits.memory</code>; aggiorna a 8u372+/11.0.16+; non disattivare <code>UseContainerSupport</code>.</td>
-                </tr>
-                <tr>
-                  <td>Readiness sempre <code>DOWN</code></td>
-                  <td>Il gruppo readiness include un database irraggiungibile.</td>
-                  <td><code>curl /actuator/health/readiness</code> e log del DB.</td>
-                  <td>Togli il DB dalla readiness o accetta che il servizio sia fuori servizio senza di esso.</td>
-                </tr>
-                <tr>
-                  <td><code>UnknownHostException</code> o DNS lento</td>
-                  <td><code>ndots:5</code> e ricerca dei nomi di servizio.</td>
-                  <td>Tempo di risoluzione e configurazione <code>dnsConfig</code>.</td>
-                  <td>Imposta <code>ndots:2</code> nel Pod; usa il nome completo del Service se serve.</td>
-                </tr>
-                <tr>
-                  <td>Heap dump assente dopo un OOM</td>
-                  <td>Percorso non scrivibile o spazio esaurito.</td>
-                  <td>Log della JVM; <code>df -h /tmp</code> nel container.</td>
-                  <td>Monta un volume con spazio, verifica i permessi e il flag <code>HeapDumpPath</code>.</td>
-                </tr>
+                <tr><td><code>OOMKilled</code> ed exit <code>137</code></td><td><a href="troubleshooting.html#oomkilled">Heap, RSS e memoria nativa</a></td></tr>
+                <tr><td><code>Terminating due to java.lang.OutOfMemoryError</code></td><td><a href="troubleshooting.html#exit-3">Exit code 3 e heap dump</a></td></tr>
+                <tr><td><code>OutOfMemoryError: Metaspace</code> o <code>Direct buffer memory</code></td><td><a href="troubleshooting.html#metaspace">Memoria fuori dall&rsquo;heap</a></td></tr>
+                <tr><td><code>CrashLoopBackOff</code> durante l&rsquo;avvio</td><td><a href="troubleshooting.html#crashloop">Startup probe e CPU</a></td></tr>
+                <tr><td><code>Liveness probe failed</code></td><td><a href="troubleshooting.html#liveness">Timeout, GC e sonde</a></td></tr>
+                <tr><td><code>503</code> durante il rollout</td><td><a href="troubleshooting.html#rollout-503">preStop e graceful shutdown</a></td></tr>
+                <tr><td>Latenza a singhiozzo e <code>CPU throttled</code></td><td><a href="troubleshooting.html#throttling">Quote CFS e thread pool</a></td></tr>
+                <tr><td><code>-XshowSettings:system</code> mostra la memoria del <code>nodo</code></td><td><a href="troubleshooting.html#cgroup">Limiti e cgroup</a></td></tr>
+                <tr><td><code>Readiness state DOWN</code></td><td><a href="troubleshooting.html#readiness">Actuator e dipendenze</a></td></tr>
+                <tr><td><code>UnknownHostException</code> o DNS lento</td><td><a href="troubleshooting.html#dns">Service, ndots e cache</a></td></tr>
+                <tr><td>Heap dump assente: nessun <code>.hprof</code> dopo un <code>OOM</code></td><td><a href="troubleshooting.html#heap-dump">Percorso, volume e permessi</a></td></tr>
+                <tr><td><code>jcmd</code>: <code>Unable to open socket file</code></td><td><a href="troubleshooting.html#jcmd">Attach, UID e PID namespace</a></td></tr>
               </tbody>
             </table>
           </div>

@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting Java su Kubernetes: errori comuni — Adripedia</title>
+  <meta name="description" content="Troubleshooting Java su Kubernetes: dodici casi su OOMKilled, heap e Metaspace, probe, rollout, CPU throttling, cgroup, readiness, DNS, heap dump e jcmd.">
+  <link rel="canonical" href="https://adripedia.it/informatica/java-kubernetes/troubleshooting.html">
+  <link rel="stylesheet" href="../../assets/css/style.css">
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#191919">
+</head>
+<body data-root="../.." data-page="informatica/java-kubernetes/troubleshooting.html">
+  <a class="skip-link" href="#main">Salta al contenuto</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu laterale"></aside>
+  <div class="overlay" id="overlay" hidden></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button class="hamburger" id="menu-toggle" type="button"
+              aria-controls="sidebar" aria-expanded="true" aria-label="Chiudi il menu">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="topbar-title">Troubleshooting</span>
+    </header>
+
+    <main id="main" class="page" data-cmd-search-scope>
+      <p class="eyebrow">Approfondimento &middot; Java su Kubernetes</p>
+      <h1>Troubleshooting Java su Kubernetes</h1>
+      <p class="lead">
+        I dodici problemi che tornano pi&ugrave; spesso quando una JVM gira in un
+        Pod: dal container ucciso dal kernel alla JVM che vede tutta la memoria
+        del nodo, dalle probe troppo aggressive ai 503 durante il rollout, fino
+        a DNS, heap dump e <code>jcmd</code> che non riesce ad agganciarsi.
+      </p>
+
+      <div class="callout">
+        <strong>Come leggere la pagina.</strong> Ogni caso segue lo stesso
+        ordine: <em>Sintomo</em>, <em>Causa</em>, <em>Diagnosi</em>,
+        <em>Soluzione</em>, <em>Verifica</em> e, quando serve,
+        <em>Varianti</em>. Il Deployment di esempio si chiama
+        <code>orders-api</code> e ascolta sulla 8080. Dentro il container il PID
+        1 &egrave; la JVM: <code>jcmd</code> e <code>jstack</code> vanno
+        puntati a <code>1</code>. Gli errori generici del cluster, come
+        <code>Pod Pending</code> o <code>ImagePullBackOff</code>, stanno nella
+        <a href="../kubernetes/troubleshooting.html">pagina Kubernetes</a>.
+        Cerca con la casella qui sotto o con Ctrl+F il messaggio che hai davanti.
+      </div>
+
+      <div class="cmd-search" id="cerca">
+        <label class="cmd-search-label" for="cmd-search-input">Cerca un errore o un comando</label>
+        <div class="cmd-search-field">
+          <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input class="cmd-search-input" id="cmd-search-input" type="search"
+                 placeholder="Per esempio: OOMKilled, exit 137, Metaspace, CrashLoopBackOff, liveness, 503, throttling, cgroup, readiness, DNS, heap dump, jcmd&hellip;"
+                 autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="cmd-search-results"
+                 aria-autocomplete="list" aria-describedby="cmd-search-hint">
+        </div>
+        <p class="cmd-search-hint" id="cmd-search-hint" aria-live="polite">
+          Scrivi il messaggio d&rsquo;errore o l&rsquo;argomento: la ricerca guarda sintomi, comandi e titoli dei casi.
+        </p>
+        <ul class="cmd-search-results" id="cmd-search-results" role="listbox"
+            aria-label="Risultati trovati" hidden></ul>
+      </div>
+
+      <h2 id="prima">Prima di cercare: quattro comandi</h2>
+      <p>
+        Questi quattro comandi separano i tre scenari che si confondono pi&ugrave;
+        spesso: il kernel che uccide il processo, la JVM che si ferma da sola e
+        un container che parte ma non diventa mai pronto.
+      </p>
+      <pre><code># Cosa vede la JVM del container: cgroup, CPU e memoria
+java -XshowSettings:system -version
+
+# Flag realmente attivi nel processo, non quelli scritti nel Dockerfile
+kubectl exec deploy/orders-api -- jcmd 1 VM.flags
+
+# Ultimo stato, exit code, motivo della terminazione ed eventi
+kubectl describe pod &lt;pod&gt;
+
+# Log del container che è morto, compresa l'eccezione Java
+kubectl logs &lt;pod&gt; --previous --tail=200</code></pre>
+      <p>
+        Se l&rsquo;immagine &egrave; distroless o contiene solo un JRE,
+        <code>jcmd</code> pu&ograve; non esserci: in quel caso si usa
+        <code>kubectl debug</code> con un&rsquo;immagine di diagnostica, come
+        spiegato nel caso 12.
+      </p>
+
+      <h2 id="soccorso">Primo soccorso</h2>
+      <div class="table-wrap" data-cmd-table>
+        <table>
+          <thead>
+            <tr><th>Sintomo</th><th>Prima mossa</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>OOMKilled</code> ed exit <code>137</code></td>
+              <td><a href="#oomkilled">Heap, RSS e memoria nativa</a></td>
+            </tr>
+            <tr>
+              <td><code>Terminating due to java.lang.OutOfMemoryError</code></td>
+              <td><a href="#exit-3">Exit code 3 e heap dump</a></td>
+            </tr>
+            <tr>
+              <td><code>OutOfMemoryError: Metaspace</code> o <code>Direct buffer memory</code></td>
+              <td><a href="#metaspace">Memoria fuori dall&rsquo;heap</a></td>
+            </tr>
+            <tr>
+              <td><code>CrashLoopBackOff</code> durante l&rsquo;avvio</td>
+              <td><a href="#crashloop">Startup probe e CPU</a></td>
+            </tr>
+            <tr>
+              <td><code>Liveness probe failed</code></td>
+              <td><a href="#liveness">Timeout, GC e sonde</a></td>
+            </tr>
+            <tr>
+              <td><code>503</code> durante il rollout</td>
+              <td><a href="#rollout-503">preStop e graceful shutdown</a></td>
+            </tr>
+            <tr>
+              <td>Latenza a singhiozzo e <code>CPU throttled</code></td>
+              <td><a href="#throttling">Quote CFS e thread pool</a></td>
+            </tr>
+            <tr>
+              <td><code>-XshowSettings:system</code> mostra la memoria del <code>nodo</code></td>
+              <td><a href="#cgroup">Limiti e cgroup</a></td>
+            </tr>
+            <tr>
+              <td><code>Readiness state DOWN</code></td>
+              <td><a href="#readiness">Actuator e dipendenze</a></td>
+            </tr>
+            <tr>
+              <td><code>UnknownHostException</code> o DNS lento</td>
+              <td><a href="#dns">Service, ndots e cache</a></td>
+            </tr>
+            <tr>
+              <td>Heap dump assente: nessun <code>.hprof</code> dopo un <code>OOM</code></td>
+              <td><a href="#heap-dump">Percorso, volume e permessi</a></td>
+            </tr>
+            <tr>
+              <td><code>jcmd</code>: <code>Unable to open socket file</code></td>
+              <td><a href="#jcmd">Attach, UID e PID namespace</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="indice">Indice dei casi</h2>
+      <ul>
+        <li><a href="#oomkilled">1. OOMKilled ed exit code 137</a></li>
+        <li><a href="#exit-3">2. Terminating due to java.lang.OutOfMemoryError</a></li>
+        <li><a href="#metaspace">3. OutOfMemoryError: Metaspace o Direct buffer memory</a></li>
+        <li><a href="#crashloop">4. CrashLoopBackOff durante l&rsquo;avvio di Spring Boot</a></li>
+        <li><a href="#liveness">5. Liveness probe failed e riavvii sotto carico</a></li>
+        <li><a href="#rollout-503">6. 503 durante il rollout</a></li>
+        <li><a href="#throttling">7. CPU throttled e latenza a singhiozzo</a></li>
+        <li><a href="#cgroup">8. La JVM vede la memoria del nodo</a></li>
+        <li><a href="#readiness">9. Readiness state DOWN</a></li>
+        <li><a href="#dns">10. UnknownHostException e DNS lento</a></li>
+        <li><a href="#heap-dump">11. Heap dump assente dopo un OOM</a></li>
+        <li><a href="#jcmd">12. jcmd: Unable to open socket file</a></li>
+      </ul>
+
+      <h2 id="oomkilled">1. OOMKilled ed exit code 137</h2>
+      <p>
+        <strong>Sintomo.</strong> Il Pod riparte in
+        <code>CrashLoopBackOff</code> e <code>kubectl describe pod</code> mostra
+        <code>Last State: Terminated</code>, <code>Reason: OOMKilled</code>,
+        <code>Exit Code: 137</code>. Nei log Java non c&rsquo;&egrave; nessuna
+        eccezione: il processo non ha avuto il tempo di scriverla.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il kernel ha ucciso il processo perch&eacute; la
+        memoria residente del container ha superato <code>limits.memory</code>.
+        L&rsquo;heap pu&ograve; essere sotto il massimo: Metaspace, code cache,
+        stack dei thread, buffer diretti e allocazioni native contano nello
+        stesso budget. Anche un limite assente o troppo stretto produce lo
+        stesso effetto.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe pod &lt;pod&gt;
+kubectl logs &lt;pod&gt; --previous --tail=200
+kubectl top pod &lt;pod&gt;
+kubectl exec deploy/orders-api -- jcmd 1 GC.heap_info
+kubectl exec deploy/orders-api -- jcmd 1 VM.native_memory summary
+kubectl get pod &lt;pod&gt; -o jsonpath='{.spec.containers[0].resources}'</code></pre>
+      <p>
+        Confronta l&rsquo;heap <em>committed</em> con l&rsquo;RSS di
+        <code>kubectl top</code>: se l&rsquo;heap &egrave; al 50% e l&rsquo;RSS
+        al 100% del limite, il problema &egrave; fuori dall&rsquo;heap.
+        <code>NativeMemoryTracking</code> va abilitato all&rsquo;avvio con
+        <code>-XX:NativeMemoryTracking=summary</code>, altrimenti il comando
+        risponde che il tracciamento &egrave; disattivato.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Porta <code>-XX:MaxRAMPercentage</code> al 65&ndash;70% e verifica il
+          valore effettivo con <code>java -XshowSettings:vm -version</code>.
+        </li>
+        <li>
+          Se l&rsquo;RSS resta alto, riduci thread, pool di connessioni e buffer
+          diretti prima di alzare il limite: un limite pi&ugrave; alto compra
+          tempo, non risolve una crescita continua.
+        </li>
+        <li>
+          Dichiara i budget non-heap con <code>-XX:MaxMetaspaceSize</code> e
+          <code>-XX:MaxDirectMemorySize</code>, cos&igrave; un consumo anomalo
+          diventa un errore Java leggibile invece di un <code>OOMKilled</code>.
+        </li>
+        <li>
+          Allinea <code>requests.memory</code> e <code>limits.memory</code>: con
+          QoS <em>Guaranteed</em> il Pod &egrave; meno esposto all&rsquo;eviction
+          del nodo.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Dopo il rollout l&rsquo;RSS si stabilizza
+        sotto il limite, <code>RESTARTS</code> non cresce e un test di carico
+        della durata di almeno un&rsquo;ora non produce nuovi
+        <code>OOMKilled</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Un exit 137 senza <code>OOMKilled</code>
+        indica un <code>SIGKILL</code> diverso: eviction per pressione sul
+        nodo, <code>kubectl delete --grace-period=0</code> o un liveness
+        fallito. Su cgroup v2, <code>memory.events</code> dentro il container
+        mostra il contatore <code>oom_kill</code>; su cgroup v1 controlla
+        <code>memory.failcnt</code> e il log del kernel.
+      </p>
+
+      <h2 id="exit-3">2. Terminating due to java.lang.OutOfMemoryError</h2>
+      <p>
+        <strong>Sintomo.</strong> Il container esce con codice <code>3</code> e
+        nei log compare
+        <code>Terminating due to java.lang.OutOfMemoryError: Java heap space</code>.
+        Kubernetes lo riavvia, ma la causa resta.
+      </p>
+      <p>
+        <strong>Causa.</strong> La JVM &egrave; stata avviata con
+        <code>-XX:+ExitOnOutOfMemoryError</code> (o
+        <code>CrashOnOutOfMemoryError</code>): invece di restare in uno stato
+        inconsistente, si ferma subito. &Egrave; un comportamento voluto, non
+        un guasto del container.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl logs &lt;pod&gt; --previous --tail=300
+kubectl exec deploy/orders-api -- jcmd 1 VM.flags
+kubectl get pod &lt;pod&gt; -o jsonpath='{.status.containerStatuses[0].lastState}'
+kubectl exec deploy/orders-api -- sh -c 'ls -lh /dumps'</code></pre>
+      <p>
+        Distingui i due scenari: qui &egrave; la JVM a fermarsi e lascia una
+        traccia; nel caso 1 &egrave; il kernel a uccidere il processo e non
+        lascia nulla. Cerca anche il file <code>.hprof</code> se
+        <code>HeapDumpOnOutOfMemoryError</code> &egrave; attivo.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Tratta l&rsquo;OOM come un bug applicativo: analizza il dump con
+          Eclipse MAT o <code>jhsdb</code> e cerca l&rsquo;oggetto che cresce.
+        </li>
+        <li>
+          Correggi la perdita o aumenta l&rsquo;heap, ma solo dopo aver capito
+          quale dei due serve.
+        </li>
+        <li>
+          Mantieni il flag in produzione: un riavvio pulito &egrave; meglio di
+          un processo che risponde a met&agrave;.
+        </li>
+        <li>
+          Assicurati che <code>-XX:HeapDumpPath</code> punti a un volume
+          scrivibile, come nel caso 11.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il dump esiste e si apre, il test di carico
+        non riproduce l&rsquo;errore e <code>RESTARTS</code> resta stabile.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>CrashOnOutOfMemoryError</code> produce
+        anche un file <code>hs_err_pid1.log</code> e un core dump, utile per
+        analisi offline ma pesante su disco. Senza alcun flag la JVM pu&ograve;
+        restare viva in uno stato degradato: valuta tu quale rischio preferisci.
+      </p>
+
+      <h2 id="metaspace">3. OutOfMemoryError: Metaspace o Direct buffer memory</h2>
+      <p>
+        <strong>Sintomo.</strong> Nei log compare
+        <code>java.lang.OutOfMemoryError: Metaspace</code>,
+        <code>Compressed class space</code> o
+        <code>Direct buffer memory</code>, mentre l&rsquo;heap ha ancora spazio.
+        Il Pod pu&ograve; uscire con exit 1 o 3.
+      </p>
+      <p>
+        <strong>Causa.</strong> Metaspace cresce con classi generate a runtime,
+        proxy, script e classloader che non vengono rilasciati. I buffer diretti
+        di Netty, NIO e gRPC vivono fuori dall&rsquo;heap. Entrambi consumano la
+        memoria nativa del container e vanno messi a budget.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl exec deploy/orders-api -- jcmd 1 VM.metaspace
+kubectl exec deploy/orders-api -- jcmd 1 VM.native_memory summary
+kubectl exec deploy/orders-api -- jcmd 1 GC.class_histogram
+kubectl exec deploy/orders-api -- jcmd 1 VM.info</code></pre>
+      <p>
+        Un Metaspace che sale a gradini dopo ogni deploy o ogni reload indica un
+        classloader trattenuto. Un <code>Direct buffer memory</code> con heap
+        quasi vuoto indica buffer non rilasciati o un limite troppo basso per il
+        carico.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Imposta <code>-XX:MaxMetaspaceSize=256m</code> (o il valore adatto al
+          framework) e <code>-XX:MaxDirectMemorySize</code> in base ai buffer
+          attesi.
+        </li>
+        <li>
+          Rimuovi gli strumenti di sviluppo dall&rsquo;immagine di produzione:
+          devtools, hot reload e agenti che generano classi.
+        </li>
+        <li>
+          Cerca il leak di classloader: driver JDBC registrati, proxy dinamici,
+          <code>ThreadLocal</code> con riferimenti al contesto applicativo.
+        </li>
+        <li>
+          Con Netty verifica l&rsquo;allocatore e il riciclo dei buffer, e non
+          alzare solo il limite: il consumo deve tornare a un plateau.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Dopo il warm-up Metaspace resta piatto, il
+        conteggio dei buffer diretti &egrave; stabile e non compaiono pi&ugrave;
+        errori di memoria nativa.
+      </p>
+      <p>
+        <strong>Varianti.</strong> La dimensione virtuale riservata dalla JVM
+        non coincide con l&rsquo;RSS: non inseguire <code>VIRT</code> in
+        <code>kubectl top</code>. Su Java 25 i compact object headers riducono
+        l&rsquo;heap, non il Metaspace. Un limite <code>MaxMetaspaceSize</code>
+        troppo basso produce lo stesso errore con ClassLoader sani: dimensiona
+        dopo aver misurato.
+      </p>
+
+      <h2 id="crashloop">4. CrashLoopBackOff durante l&rsquo;avvio di Spring Boot</h2>
+      <p>
+        <strong>Sintomo.</strong> Il container riparte prima di diventare
+        pronto; <code>kubectl logs --previous</code> mostra il banner di Spring
+        e poi si interrompe, oppure <code>Application run failed</code>. Gli
+        eventi citano <code>Startup probe failed</code> o
+        <code>Liveness probe failed</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> La <code>startupProbe</code> &egrave; troppo
+        stretta per il tempo reale di avvio, la CPU concessa non basta a JIT e
+        contesto Spring, manca una ConfigMap o un Secret, la porta &egrave;
+        occupata o un database non risponde durante il boot.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl logs &lt;pod&gt; --previous --tail=300
+kubectl describe pod &lt;pod&gt;
+kubectl get events --sort-by=.lastTimestamp
+kubectl get configmap,secret
+kubectl top pod &lt;pod&gt;</code></pre>
+      <p>
+        Nei log cerca la riga <code>Started ... in ... seconds</code>: &egrave;
+        il tempo che la startup probe deve coprire, con margine. Se il log si
+        ferma prima, il problema &egrave; configurazione o dipendenza, non la
+        sonda.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Concedi una finestra esplicita: <code>failureThreshold: 30</code> e
+          <code>periodSeconds: 5</code> danno 150 secondi, con
+          <code>timeoutSeconds: 3</code>.
+        </li>
+        <li>
+          Dai CPU sufficienti all&rsquo;avvio: la JIT e l&rsquo;inizializzazione
+          del contesto sono lavoro intensivo, non latenza di rete.
+        </li>
+        <li>
+          Correggi ConfigMap, Secret, profilo e variabili mancanti; monta i file
+          prima di far partire la JVM.
+        </li>
+        <li>
+          La liveness deve entrare in gioco solo dopo la startup probe, mai
+          come sostituto.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Il Pod diventa <code>Ready</code> senza
+        riavvii e <code>kubectl rollout status deploy/orders-api</code> termina
+        con successo.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su nodi lenti o immagini grandi valuta CDS e
+        AOT per ridurre l&rsquo;avvio. Un exit 137 durante il boot riporta al
+        caso 1; un errore di binding sulla porta &egrave; quasi sempre un
+        container o un processo duplicato.
+      </p>
+
+      <h2 id="liveness">5. Liveness probe failed e riavvii sotto carico</h2>
+      <p>
+        <strong>Sintomo.</strong> I riavvii compaiono solo sotto carico e gli
+        eventi riportano
+        <code>Liveness probe failed: Get &quot;http://.../actuator/health/liveness&quot;: context deadline exceeded</code>.
+        L&rsquo;applicazione, per&ograve;, rispondeva.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il timeout predefinito di 1 secondo &egrave;
+        troppo stretto durante una pausa GC o con CPU satura; la liveness
+        controlla dipendenze esterne; il pool di thread &egrave; esaurito;
+        l&rsquo;endpoint richiede autenticazione o TLS.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe pod &lt;pod&gt;
+kubectl logs &lt;pod&gt; --previous --tail=300
+kubectl exec deploy/orders-api -- jcmd 1 GC.heap_info
+kubectl exec deploy/orders-api -- curl -s -w '%{time_total}\n' localhost:8080/actuator/health/liveness
+kubectl top pod &lt;pod&gt;</code></pre>
+      <p>
+        Se la probe locale risponde in pochi millisecondi ma quella di
+        Kubernetes va in timeout, il problema &egrave; la rete o il kubelet, non
+        la JVM. Se anche la chiamata locale &egrave; lenta, guarda GC e CPU.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Alza <code>timeoutSeconds</code> a 3 e lascia
+          <code>failureThreshold: 3</code>: un singolo picco non deve
+          riavviare il Pod.
+        </li>
+        <li>
+          La liveness deve controllare solo lo stato interno
+          (<code>livenessState</code>); database e cache vanno nella readiness.
+        </li>
+        <li>
+          Riduci le pause GC o dai pi&ugrave; CPU; controlla thread bloccati con
+          <code>jcmd 1 Thread.print</code>.
+        </li>
+        <li>
+          Verifica che la porta di management sia raggiungibile dalla probe e
+          che l&rsquo;endpoint non richieda credenziali.
+        </li>
+      </ol>
+      <pre><code>livenessProbe:
+  httpGet:
+    path: /actuator/health/liveness
+    port: 8080
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3</code></pre>
+      <p>
+        <strong>Verifica.</strong> Durante un test di carico non aumentano i
+        <code>RESTARTS</code> e la latenza della probe resta molto sotto il
+        timeout.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Fuori da Kubernetes servono
+        <code>management.endpoint.health.probes.enabled=true</code>; dentro il
+        cluster Spring Boot abilita le sonde da solo. Un thread dump o un JFR
+        causano una breve pausa: non eseguirli proprio durante la probe.
+      </p>
+
+      <h2 id="rollout-503">6. 503 durante il rollout</h2>
+      <p>
+        <strong>Sintomo.</strong> Durante un <code>kubectl rollout</code>
+        alcuni client ricevono <code>503</code>, <code>502</code> o
+        <code>connection reset</code>, anche se i Pod risultano
+        <code>Ready</code> e il nuovo Deployment &egrave; sano.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il Pod viene rimosso dagli endpoint e riceve
+        <code>SIGTERM</code> mentre la JVM chiude il socket e il server HTTP
+        interrompe le richieste in corso. Senza <code>preStop</code>, senza
+        shutdown graduale o con un grace period troppo corto, la finestra di
+        errore &egrave; garantita.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl get pods -w
+kubectl describe pod &lt;pod&gt;
+kubectl logs &lt;pod&gt; --timestamps --tail=200
+kubectl get endpoints orders-api -o wide
+kubectl get deploy orders-api -o yaml</code></pre>
+      <p>
+        Correla il timestamp dei 503 con la sequenza
+        <code>Terminating</code> &rarr; <code>SIGTERM</code> &rarr; rimozione
+        dagli endpoint. Se i 503 arrivano prima della rimozione, il problema
+        &egrave; la propagazione; se arrivano dopo, &egrave; lo shutdown.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Attiva lo shutdown graduale:
+          <code>server.shutdown=graceful</code> e
+          <code>spring.lifecycle.timeout-per-shutdown-phase=20s</code>.
+        </li>
+        <li>
+          Aggiungi un <code>preStop</code> che aspetta 5&ndash;10 secondi, cos&igrave;
+          gli endpoint vengono aggiornati prima che la JVM smetta di ascoltare.
+        </li>
+        <li>
+          Imposta <code>terminationGracePeriodSeconds</code> maggiore della
+          somma di <code>preStop</code> e shutdown, per esempio 40 secondi.
+        </li>
+        <li>
+          Con <code>maxUnavailable: 0</code> e <code>maxSurge: 1</code> il
+          rollout aggiunge prima di togliere.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Un test di carico eseguito durante
+        <code>kubectl rollout restart</code> non produce 5xx, e
+        <code>kubectl rollout status</code> completa senza attese anomale.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Ingress e service mesh possono avere un
+        proprio drain: il <code>preStop</code> deve coprire anche quello.
+        WebSocket, SSE e gRPC streaming non si chiudono con il graceful
+        shutdown HTTP: serve gestirli esplicitamente. Il tempo di
+        <code>preStop</code> consuma il grace period.
+      </p>
+
+      <h2 id="throttling">7. CPU throttled e latenza a singhiozzo</h2>
+      <p>
+        <strong>Sintomo.</strong> La latenza p99 ha picchi regolari, il consumo
+        medio di CPU sembra sotto il limite e il contatore
+        <code>container_cpu_cfs_throttled_periods_total</code> cresce. A volte
+        compaiono pause GC pi&ugrave; lunghe del solito.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il limite CPU &egrave; troppo basso per un carico
+        a raffica: GC, JIT e thread applicativi esauriscono la quota CFS nel
+        periodo da 100 ms e il container viene fermato fino al periodo
+        successivo.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl top pod &lt;pod&gt;
+kubectl describe pod &lt;pod&gt;
+kubectl exec deploy/orders-api -- cat /sys/fs/cgroup/cpu.stat
+kubectl exec deploy/orders-api -- jcmd 1 Thread.print
+kubectl get pod &lt;pod&gt; -o jsonpath='{.spec.containers[0].resources}'</code></pre>
+      <p>
+        Su cgroup v2 <code>cpu.stat</code> mostra
+        <code>nr_throttled</code> e <code>throttled_usec</code>; su cgroup v1
+        il file &egrave; in <code>cpu,cpuacct</code>. Se
+        <code>nr_throttled</code> cresce mentre la CPU media &egrave; al 40%,
+        il limite &egrave; il collo di bottiglia.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Alza <code>limits.cpu</code> o rimuovi il limite mantenendo una
+          <code>requests.cpu</code> realistica; il limite non &egrave; un
+          obiettivo di efficienza.
+        </li>
+        <li>
+          Dimensiona i pool sul numero di core realmente disponibili: Tomcat,
+          HikariCP e thread applicativi non devono moltiplicare il carico.
+        </li>
+        <li>
+          Se la JVM legge un numero di CPU diverso da quello atteso, imposta
+          <code>-XX:ActiveProcessorCount</code> in modo esplicito.
+        </li>
+        <li>
+          Con virtual threads ricorda che aiutano l&rsquo;attesa, non il lavoro
+          CPU-bound: il throttling resta.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>nr_throttled</code> smette di crescere
+        sotto carico e la latenza p99 torna stabile, con pause GC entro il
+        budget.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Una <code>requests.cpu</code> troppo bassa
+        peggiora scheduling e eviction anche senza limiti. Su Java 21 i virtual
+        thread possono restare bloccati su <code>synchronized</code>; da JDK 24
+        il pinning &egrave; risolto. Non usare il throttling come prova che
+        l&rsquo;applicazione &egrave; lenta: &egrave; il cluster che la ferma.
+      </p>
+
+      <h2 id="cgroup">8. La JVM vede la memoria del nodo</h2>
+      <p>
+        <strong>Sintomo.</strong> <code>java -XshowSettings:system -version</code>
+        mostra la memoria dell&rsquo;host invece del limite del container;
+        l&rsquo;heap massimo &egrave; enorme e il Pod viene ucciso appena
+        comincia a lavorare.
+      </p>
+      <p>
+        <strong>Causa.</strong> <code>limits.memory</code> non &egrave;
+        impostato, il JDK non riconosce il cgroup v2, la JVM &egrave; stata
+        avviata con <code>-XX:-UseContainerSupport</code> oppure un wrapper
+        sovrascrive le opzioni con <code>-Xmx</code> o <code>-XX:MaxRAM</code>.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>java -XshowSettings:system -version
+java -XshowSettings:vm -version
+kubectl exec deploy/orders-api -- cat /sys/fs/cgroup/memory.max
+kubectl exec deploy/orders-api -- jcmd 1 VM.flags
+kubectl get pod &lt;pod&gt; -o jsonpath='{.spec.containers[0].resources}'</code></pre>
+      <p>
+        La prima riga deve riportare il limite del container, non la memoria del
+        nodo. Se il file <code>memory.max</code> esiste ma la JVM lo ignora,
+        controlla versione del JDK e flag di avvio.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Imposta sempre <code>requests.memory</code> e
+          <code>limits.memory</code>: senza limite la JVM non ha un confine da
+          rispettare.
+        </li>
+        <li>
+          Usa JDK 8u372+, 11.0.16+ o 17+ per il supporto a cgroup v2; su
+          versioni precedenti serve cgroup v1 o un aggiornamento.
+        </li>
+        <li>
+          Rimuovi <code>-XX:-UseContainerSupport</code> e verifica che
+          <code>JAVA_TOOL_OPTIONS</code> non contenga un <code>-Xmx</code>
+          nascosto.
+        </li>
+        <li>
+          Se ti serve un tetto esplicito, usa <code>-XX:MaxRAMPercentage</code>
+          o <code>-Xmx</code> coerente con il limite, mai entrambi in conflitto.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>-XshowSettings:system</code> mostra il
+        container e <code>-XshowSettings:vm</code> riporta un heap massimo
+        intorno al 65&ndash;75% del limite.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Su cgroup v1 il file &egrave;
+        <code>memory.limit_in_bytes</code>. <code>-XX:MaxRAM</code> vince sulla
+        rilevazione automatica. Alcune immagini base includono un
+        <code>JAVA_TOOL_OPTIONS</code> predefinito: stampalo prima di
+        modificare il Dockerfile.
+      </p>
+
+      <h2 id="readiness">9. Readiness state DOWN</h2>
+      <p>
+        <strong>Sintomo.</strong> Il Pod &egrave; <code>Running</code> ma non
+        <code>Ready</code>, oppure esce dagli endpoint durante un guasto
+        esterno. <code>/actuator/health/readiness</code> risponde
+        <code>{&quot;status&quot;:&quot;DOWN&quot;}</code> o
+        <code>OUT_OF_SERVICE</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il gruppo readiness include dipendenze esterne
+        (database, Redis, Kafka) e una di queste &egrave; irraggiungibile;
+        l&rsquo;applicazione &egrave; in stato <code>REFUSING_TRAFFIC</code>
+        dopo uno shutdown o un avvio fallito; il percorso o la porta di
+        management sono sbagliati.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl describe pod &lt;pod&gt;
+kubectl exec deploy/orders-api -- curl -s localhost:8080/actuator/health/readiness
+kubectl exec deploy/orders-api -- curl -s localhost:8080/actuator/health
+kubectl logs &lt;pod&gt; --tail=200
+kubectl get endpoints orders-api -o wide</code></pre>
+      <p>
+        L&rsquo;endpoint completo dice quale indicatore &egrave; DOWN; quello di
+        readiness dice se il Pod pu&ograve; ricevere traffico. Se
+        <code>management.server.port</code> &egrave; diverso da 8080, la probe
+        deve puntare a quella porta.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Tieni nella readiness solo ci&ograve; che impedisce davvero di
+          servire traffico: <code>readinessState</code> e, se necessario, il
+          database.
+        </li>
+        <li>
+          Se il database &egrave; indispensabile, accetta che il Pod resti
+          fuori dagli endpoint finch&eacute; non torna; &egrave; il
+          comportamento corretto.
+        </li>
+        <li>
+          Controlla <code>management.endpoint.health.group.readiness.include</code>
+          e <code>management.endpoint.health.show-details</code>.
+        </li>
+        <li>
+          Correggi percorso, porta e schema HTTPS della probe.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>kubectl get pods</code> mostra
+        <code>READY 1/1</code>, gli endpoint contengono l&rsquo;IP del Pod e una
+        chiamata al Service risponde <code>200</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> Durante lo shutdown la readiness deve
+        diventare <code>OUT_OF_SERVICE</code>: con il graceful shutdown di
+        Spring Boot 4 avviene automaticamente. Un <code>HealthIndicator</code>
+        personalizzato pu&ograve; bloccare la probe se non ha timeout: mettilo
+        sempre con un limite di tempo.
+      </p>
+
+      <h2 id="dns">10. UnknownHostException e DNS lento</h2>
+      <p>
+        <strong>Sintomo.</strong> All&rsquo;avvio o sotto carico compare
+        <code>java.net.UnknownHostException: orders-db</code>, oppure la
+        risoluzione richiede secondi e il Pod sembra lento senza motivo.
+      </p>
+      <p>
+        <strong>Causa.</strong> Nome del Service o namespace sbagliato, CoreDNS
+        non raggiungibile, <code>ndots:5</code> che moltiplica le query di
+        ricerca, cache DNS della JVM, NetworkPolicy che blocca il traffico verso
+        il resolver o un Service headless senza endpoint.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl exec deploy/orders-api -- cat /etc/resolv.conf
+kubectl exec deploy/orders-api -- getent hosts orders-db
+kubectl run dns-test --rm -it --image=busybox --restart=Never -- nslookup orders-db
+kubectl logs -n kube-system -l k8s-app=kube-dns --tail=100
+kubectl get svc,endpoints orders-db</code></pre>
+      <p>
+        Se l&rsquo;immagine &egrave; distroless, <code>getent</code> e
+        <code>nslookup</code> possono mancare: usa
+        <code>kubectl debug</code> con busybox. Un nome breve viene provato con
+        tutti i suffissi di ricerca prima di fallire: &egrave; il costo di
+        <code>ndots:5</code>.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Usa il nome completo
+          <code>orders-db.&lt;namespace&gt;.svc.cluster.local</code> quando la
+          latenza conta.
+        </li>
+        <li>
+          Riduci le query inutili con
+          <code>dnsConfig.options</code> e <code>ndots: &quot;2&quot;</code>.
+        </li>
+        <li>
+          Correggi CoreDNS, NetworkPolicy o il nome del Service; verifica che
+          gli endpoint non siano vuoti.
+        </li>
+        <li>
+          Considera la cache della JVM: un record cambiato pu&ograve; restare
+          vecchio per il TTL configurato.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> La risoluzione avviene in pochi millisecondi,
+        l&rsquo;applicazione parte e un test di carico non produce nuovi
+        <code>UnknownHostException</code>.
+      </p>
+      <p>
+        <strong>Varianti.</strong> I Service headless restituiscono pi&ugrave;
+        record A e la JVM ne sceglie uno: verifica la raggiungibilit&agrave; di
+        tutti gli IP. Su reti IPv6 puoi forzare
+        <code>-Djava.net.preferIPv4Stack=true</code>. La cache DNS si controlla
+        con <code>networkaddress.cache.ttl</code> nel file
+        <code>java.security</code>.
+      </p>
+
+      <h2 id="heap-dump">11. Heap dump assente dopo un OOM</h2>
+      <p>
+        <strong>Sintomo.</strong> La JVM esce per <code>OutOfMemoryError</code>
+        e <code>-XX:+HeapDumpOnOutOfMemoryError</code> &egrave; impostato, ma
+        nel container non compare nessun file <code>.hprof</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il processo &egrave; stato ucciso dal kernel
+        (nessuna occasione per il dump), la directory non esiste o non &egrave;
+        scrivibile dall&rsquo;UID della JVM, il root filesystem &egrave; in sola
+        lettura, lo spazio &egrave; finito o il dump &egrave; troppo lento e il
+        grace period lo interrompe.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl logs &lt;pod&gt; --previous --tail=300
+kubectl describe pod &lt;pod&gt;
+kubectl exec deploy/orders-api -- sh -c 'echo $JAVA_TOOL_OPTIONS; ls -ld /dumps; df -h /dumps'
+kubectl get pod &lt;pod&gt; -o jsonpath='{.spec.containers[0].securityContext}'</code></pre>
+      <p>
+        Se <code>Reason</code> &egrave; <code>OOMKilled</code>, il dump non
+        &egrave; mai stato possibile: il kernel non chiede permesso. Se invece
+        la JVM ha scritto <code>Terminating due to ...</code>, il problema
+        &egrave; percorso o spazio.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Monta un <code>emptyDir</code> o un PVC su <code>/dumps</code> e
+          imposta <code>-XX:HeapDumpPath=/dumps/heap.hprof</code>.
+        </li>
+        <li>
+          Verifica che l&rsquo;UID del container possa scrivere e che lo spazio
+          sia almeno pari all&rsquo;heap massimo.
+        </li>
+        <li>
+          Con <code>readOnlyRootFilesystem: true</code> monta comunque un volume
+          scrivibile per i dump.
+        </li>
+        <li>
+          Per gli OOM del kernel non cercare il dump: usa RSS, NMT e
+          <code>memory.events</code>, come nel caso 1.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> Provocando un OOM in staging il file compare,
+        si apre con Eclipse MAT e la dimensione &egrave; coerente con
+        l&rsquo;heap configurato.
+      </p>
+      <p>
+        <strong>Varianti.</strong> <code>ExitOnOutOfMemoryError</code> non
+        impedisce il dump se entrambi i flag sono presenti. Un PVC con accesso
+        <code>ReadWriteMany</code> serve se pi&ugrave; repliche devono scrivere
+        nella stessa directory. Il dump contiene dati sensibili: trattalo come
+        un backup, non lasciarlo nel container.
+      </p>
+
+      <h2 id="jcmd">12. jcmd: Unable to open socket file</h2>
+      <p>
+        <strong>Sintomo.</strong>
+        <code>kubectl exec deploy/orders-api -- jcmd 1 GC.heap_info</code>
+        risponde <code>Unable to open socket file /tmp/.java_pid1</code>,
+        <code>AttachNotSupportedException</code> o
+        <code>target process 1 doesn&rsquo;t respond</code>.
+      </p>
+      <p>
+        <strong>Causa.</strong> Il meccanismo di attach scrive un socket in
+        <code>/tmp</code> e deve girare con lo stesso UID della JVM. Se
+        <code>kubectl exec</code> usa un altro utente, se <code>/tmp</code> non
+        &egrave; scrivibile, se l&rsquo;attach &egrave; disabilitato o se
+        l&rsquo;immagine non contiene gli strumenti del JDK, il comando
+        fallisce.
+      </p>
+      <p><strong>Diagnosi.</strong></p>
+      <pre><code>kubectl exec deploy/orders-api -- id
+kubectl exec deploy/orders-api -- ls -ld /tmp
+kubectl exec deploy/orders-api -- jcmd -l
+kubectl get pod &lt;pod&gt; -o jsonpath='{.spec.securityContext}'
+kubectl get pod &lt;pod&gt; -o jsonpath='{.spec.containers[0].securityContext}'</code></pre>
+      <p>
+        Se <code>jcmd</code> non esiste, l&rsquo;immagine &egrave; un JRE o
+        distroless. Se esiste ma non vede il processo, il PID namespace o
+        l&rsquo;UID non coincidono.
+      </p>
+      <p><strong>Soluzione.</strong></p>
+      <ol>
+        <li>
+          Esegui gli strumenti con lo stesso UID della JVM: imposta
+          <code>runAsUser</code> coerente o usa un&rsquo;immagine di debug con
+          lo stesso utente.
+        </li>
+        <li>
+          Assicurati che <code>/tmp</code> esista e sia scrivibile; con root
+          filesystem in sola lettura monta un <code>emptyDir</code>.
+        </li>
+        <li>
+          Abilita l&rsquo;attach all&rsquo;avvio con
+          <code>-XX:+StartAttachListener</code>, oppure usa <code>jattach</code>,
+          che non richiede il JDK nell&rsquo;immagine.
+        </li>
+        <li>
+          Se l&rsquo;immagine &egrave; distroless, usa
+          <code>kubectl debug --target</code> con un&rsquo;immagine JDK della
+          stessa versione dell&rsquo;applicazione.
+        </li>
+      </ol>
+      <p>
+        <strong>Verifica.</strong> <code>jcmd 1 VM.version</code> risponde e
+        <code>jcmd 1 Thread.print</code> produce un thread dump completo.
+      </p>
+      <p>
+        <strong>Varianti.</strong> L&rsquo;attach provoca un breve safepoint:
+        evitalo durante un picco. <code>kill -3 1</code> produce un thread dump
+        su stdout senza attach e funziona anche con immagini minimali.
+        <code>-XX:+DisableAttachMechanism</code> blocca tutto: controlla che non
+        sia nell&rsquo;immagine.
+      </p>
+
+      <h2 id="fonti">Fonti e metodo</h2>
+      <p>
+        La pagina &egrave; aggiornata al 9 dicembre 2026 su Java
+        <code>25</code> LTS, Spring Boot <code>4.1.2</code> e Kubernetes
+        <code>1.37</code>. Flag, propriet&agrave; e nomi dei file possono
+        cambiare tra versioni: controlla la tua JVM con
+        <code>java -version</code> e i flag effettivi con
+        <code>jcmd 1 VM.flags</code>.
+      </p>
+      <ul>
+        <li><a href="https://docs.oracle.com/en/java/javase/25/tools/jcmd.html" target="_blank" rel="noopener">Oracle &mdash; jcmd</a></li>
+        <li><a href="https://docs.oracle.com/en/java/javase/25/troubleshoot/" target="_blank" rel="noopener">Oracle &mdash; Troubleshooting Guide</a></li>
+        <li><a href="https://docs.spring.io/spring-boot/reference/actuator/endpoints.html" target="_blank" rel="noopener">Spring Boot &mdash; Actuator Endpoints</a></li>
+        <li><a href="https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/" target="_blank" rel="noopener">Kubernetes &mdash; Liveness, Readiness and Startup Probes</a></li>
+        <li><a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/" target="_blank" rel="noopener">Kubernetes &mdash; Resource Management for Pods and Containers</a></li>
+      </ul>
+      <p>
+        Per il dimensionamento di heap e GC vedi
+        <a href="index.html#memoria">Memoria e GC</a>; per probe e Deployment,
+        <a href="index.html#kubernetes">Kubernetes e Spring Boot</a>. Per gli
+        errori del cluster non legati alla JVM, la pagina
+        <a href="../kubernetes/troubleshooting.html">Troubleshooting Kubernetes</a>.
+      </p>
+    </main>
+  </div>
+
+  <script src="../../assets/js/site.js" defer></script>
+</body>
+</html>
