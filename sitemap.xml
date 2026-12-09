@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://adripedia.it/</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/contatti.html</loc>
@@ -46,7 +46,7 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/ai/laboratorio.html</loc>
-    <lastmod>2026-11-11</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/linux/</loc>
@@ -66,11 +66,11 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/linux/processi.html</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/linux/systemd.html</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/linux/vi-vim.html</loc>
@@ -90,7 +90,7 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/docker/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/docker/troubleshooting.html</loc>
@@ -114,7 +114,7 @@
   </url>
   <url>
     <loc>https://adripedia.it/informatica/kubernetes/</loc>
-    <lastmod>2026-12-08</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://adripedia.it/informatica/kubernetes/troubleshooting.html</loc>

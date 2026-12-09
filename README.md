@@ -270,6 +270,29 @@ le pagine:
   e Cookie Policy. Il titolare è **Adriano Abbruzzese / Adripedia**, il
   contatto è **contatti@adripedia.it**.
 
+### Pubblicità con AdSense
+
+Il sito usa AdSense con l'editore `ca-pub-2971296840248541`, già presente in
+`ads.txt`. Non c'è un'unità pubblicitaria manuale: con Auto ads è Google a
+scegliere posizione e formato, quindi basta il caricatore.
+
+- In `<head>`, subito dopo il canonical, ogni pagina con pubblicità ha il meta
+  `google-adsense-account` e il caricatore inerte:
+  `<script type="text/plain" data-consent="advertising"
+  data-consent-src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2971296840248541"></script>`.
+- Il caricatore esiste solo sulle pagine con contenuto lungo: home, Guida
+  Kubernetes, Guida Docker, `linux/systemd.html`, `linux/processi.html` e
+  `ai/laboratorio.html`. Le altre pagine non contattano AdSense.
+- Niente pubblicità su `troubleshooting.html`, `privacy.html`, `cookie.html`,
+  `contatti.html`, `link/` e sulle pagine di sezione: chi cerca una soluzione o
+  legge un'informativa non deve trovare banner.
+- Senza consenso alla categoria **pubblicità** lo script non viene inserito:
+  **Rifiuta** non produce nessuna richiesta a Google. Con il consenso,
+  `consent.js` attiva il caricatore e invia prima i segnali di Consent Mode v2.
+- Per passare a unità manuali serve un `data-ad-slot` creato nel pannello
+  AdSense: in quel caso si aggiunge il blocco `<ins class="adsbygoogle">` e si
+  toglie il caricatore dalle pagine che non devono più usare Auto ads.
+
 ## Aggiungere un'area
 
 1. Crea la cartella, per esempio `fai-da-te/`, con `index.html` e le sezioni.

@@ -102,6 +102,12 @@
         script.id = node.getAttribute("data-consent-id");
       }
 
+      /* Il caricatore di AdSense richiede crossorigin="anonymous": copiarlo
+         mantiene l'attributo anche quando lo script viene creato da qui. */
+      if (node.getAttribute("crossorigin")) {
+        script.crossOrigin = node.getAttribute("crossorigin");
+      }
+
       document.head.appendChild(script);
       node.dataset.adripediaLoaded = "true";
     });
